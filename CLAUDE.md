@@ -54,6 +54,18 @@ Ver [README.md](README.md) para uso e publicação.
    escuro some no preto.
 10. **Só `js/dados.js` fala com localStorage e com o servidor.** Toda escrita
    passa por `mutar()`.
+11. **O que é uma coisa só na vida dele cabe numa tela só.** Pagar a fatura
+   são dois lançamentos — alguém deposita, o banco debita — e eram dois
+   diálogos em fila. O primeiro vinha escrito "Para a fatura do cartão",
+   que se lê como dinheiro SAINDO; o tipo foi trocado para saída e o débito
+   veio atrás assim mesmo, tirando o mesmo dinheiro duas vezes. Enquanto
+   houver um campo que pode ser trocado para o valor errado, ele será.
+   Conserto não é avisar melhor: é não haver o que trocar.
+12. **Duplicata se mede pelo EFEITO na conta, nunca pelo tipo.** Uma saída e
+   uma transferência do mesmo valor, no mesmo dia e no mesmo banco, tiram o
+   mesmo dinheiro — e passavam sem pergunta por serem tipos diferentes. É o
+   mesmo erro do pareamento de extrato por valor absoluto: o que importa é
+   o sinal do efeito, não o rótulo.
 
 ## Dependência em mão única
 
