@@ -1173,3 +1173,100 @@ export function pintarHistoricoDaCategoria(estado, categoriaId, contexto) {
  * e uma data de vencimento sem dívida só assusta.
  */
 
+
+/* =============== conferência pelo extrato do banco ===================== */
+
+/** Uma linha de transação: data, o que é, quanto. */
+function linhaDaConferencia(quando, texto, valor) {
+  return el('div', { class: 'extrato-linha' }, [
+    el('span', { class: 'extrato-linha__dia', texto: fmt.dataCurta(quando) }),
+    el('span', { class: 'extrato-linha__texto', texto }),
+    el('span', {
+      class: `extrato-linha__valor extrato-linha__valor--${valor >= 0 ? 'entrada' : 'saida'}`,
+      texto: fmt.comSinal(valor),
+    }),
+  ]);
+}
+
+/**
+ * O resultado da comparação, nas três listas que importam.
+ *
+ * A ordem não é por tamanho, é por quem precisa de ação: o que falta lançar
+ * tem botão, a data trocada tem botão, e o que o banco não tem é só para
+ * olhar — ali o app é que pode estar errado, e apagar lançamento no
+ * automático é coisa que não se faz por ninguém.
+ */
+export function desenharConferenciaDeExtrato(resultado, estado, contexto) {
+  const { aoLancarFaltantes, aoUsarDataDoBanco, contaId } = contexto;
+  const { conferem, faltando, sobrando, datasDiferentes, de, ate } = resultado;
+  const total = conferem + faltando.length + datasDiferentes.length;
+
+  const partes = [
+    el('p', { class: 'extrato-topo', texto: de === ate
+      ? `${total} no extrato, em ${fmt.dataCurta(de)}.`
+      : `${total} no extrato, de ${fmt.dataCurta(de)} a ${fmt.dataCurta(ate)}.` }),
+  ];
+
+  if (!faltando.length && !sobrando.length && !datasDiferentes.length) {
+    partes.push(el('p', { class: 'extrato-veredito', texto: 'Tudo confere.' }));
+    partes.push(el('p', { class: 'ajuda', texto:
+      'Cada linha do extrato tem o seu lançamento aqui, com o mesmo valor no'
+      + ' mesmo dia. Nada a fazer.' }));
+    return partes;
+  }
+
+  // "5 de 5 conferem" logo acima de um problema lê como "está tudo certo".
+  // O que confere são as linhas DO EXTRATO; o que está lançado aqui e não
+  // está lá é outra pergunta, e ela vem logo abaixo.
+  partes.push(el('p', { class: 'extrato-veredito', texto: conferem === total
+    ? `Todas as ${total} linhas do extrato conferem.`
+    : `${conferem} de ${total} linhas do extrato conferem.` }));
+
+  if (faltando.length) {
+    partes.push(el('h3', { class: 'extrato-titulo', texto:
+      faltando.length === 1 ? 'Falta lançar — 1' : `Falta lançar — ${faltando.length}` }));
+    partes.push(el('div', { class: 'extrato-lista' },
+      faltando.map((t) => linhaDaConferencia(t.data, t.descricao, t.valor))));
+    partes.push(el('button', {
+      class: 'botao botao--principal botao--largo',
+      type: 'button',
+      texto: faltando.length === 1 ? 'Lançar este' : `Lançar os ${faltando.length}`,
+      onclick: () => aoLancarFaltantes(faltando),
+    }));
+  }
+
+  if (datasDiferentes.length) {
+    partes.push(el('h3', { class: 'extrato-titulo', texto:
+      `Mesma coisa, data diferente — ${datasDiferentes.length}` }));
+    partes.push(el('div', { class: 'extrato-lista' }, datasDiferentes.map((par) =>
+      el('div', { class: 'extrato-par' }, [
+        linhaDaConferencia(par.noBanco.data, par.noBanco.descricao, par.noBanco.valor),
+        el('p', { class: 'ajuda', texto:
+          `Aqui está em ${fmt.dataCurta(par.noApp.data)}; no banco, em`
+          + ` ${fmt.dataCurta(par.noBanco.data)}.` }),
+        el('button', {
+          class: 'botao botao--secundario',
+          type: 'button',
+          texto: 'Usar a data do banco',
+          onclick: () => aoUsarDataDoBanco(par),
+        }),
+      ]))));
+  }
+
+  if (sobrando.length) {
+    partes.push(el('h3', { class: 'extrato-titulo', texto:
+      `O banco não tem — ${sobrando.length}` }));
+    partes.push(el('div', { class: 'extrato-lista' }, sobrando.map((l) =>
+      // O sinal é o efeito NESTA conta: a mesma transferência tira de um
+      // lado e põe no outro, e o extrato que ele está olhando é de um lado só.
+      linhaDaConferencia(l.data, calc.rotuloDoLancamento(estado, l),
+        calc.efeitoNaConta(l, contaId)))));
+    // A primeira pergunta diante de uma diferença, aprendida em 22/09/2026.
+    partes.push(el('p', { class: 'ajuda', texto:
+      'Isto está lançado aqui e não aparece no extrato. Quase sempre quer'
+      + ' dizer que entrou duas vezes — vale olhar antes de procurar o que'
+      + ' está faltando.' }));
+  }
+
+  return partes;
+}

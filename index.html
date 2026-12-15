@@ -300,6 +300,12 @@
           compara com o que ele calculou e avisa se os dois se separaram.
         </p>
         <div id="ajustes-conferencias" class="lista-ajuste"></div>
+        <button type="button" id="conferir-extrato" class="botao botao--secundario botao--largo">
+          Conferir pelo extrato do banco
+        </button>
+        <p class="ajuda">
+          O saldo acima diz se os dois se separaram. O extrato diz ONDE.
+        </p>
       </div>
 
       <div class="bloco">
@@ -762,6 +768,38 @@
      trocado para saída por engano: o mesmo pagamento saiu duas vezes do
      banco. Numa tela só não há tipo para trocar, e a sobra aparece antes de
      salvar — que é o número que importa. -->
+<!-- Conferir pelo extrato: o arquivo que o banco exporta, comparado linha a
+     linha com o que está lançado. O saldo da conferência à mão diz QUE há
+     diferença; isto diz ONDE ela está. Nada aqui lança nada sozinho — as
+     três listas são para ele olhar, e os botões são dele. -->
+<dialog id="dialogo-extrato" class="dialogo">
+  <form id="form-extrato" method="dialog" class="formulario">
+    <header class="dialogo__topo">
+      <button type="button" class="botao botao--texto" data-fechar>Fechar</button>
+      <strong>Conferir pelo extrato</strong>
+      <span class="dialogo__vazio"></span>
+    </header>
+
+    <div class="campo">
+      <label for="extrato-conta">De qual banco é o extrato</label>
+      <select id="extrato-conta"></select>
+    </div>
+
+    <button type="button" id="extrato-escolher" class="botao botao--secundario botao--largo">
+      Escolher o arquivo
+    </button>
+    <input type="file" id="extrato-arquivo" accept=".ofx,.OFX,application/x-ofx,text/plain" hidden>
+
+    <p class="ajuda" id="extrato-ajuda">
+      No aplicativo do banco, procure <strong>exportar extrato</strong> e
+      escolha o formato <strong>OFX</strong> — às vezes aparece como "Money",
+      "MS Money" ou "Dinheiro". Baixe o arquivo e escolha ele aqui.
+    </p>
+
+    <div id="extrato-resultado"></div>
+  </form>
+</dialog>
+
 <dialog id="dialogo-fatura" class="dialogo">
   <form id="form-fatura" method="dialog" class="formulario">
     <header class="dialogo__topo">

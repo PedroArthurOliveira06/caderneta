@@ -25,7 +25,7 @@ export const SUPABASE = {
 
 /* Escrita por `npm run versao` a cada publicação. Aparece no rodapé dos
    Ajustes, para dar como conferir se o celular já pegou a versão nova. */
-export const VERSAO_APP = '15/12/2026, 09:16';
+export const VERSAO_APP = '15/12/2026, 16:52';
 
 export function temServidor() {
   return Boolean(SUPABASE.url && SUPABASE.chaveAnon);

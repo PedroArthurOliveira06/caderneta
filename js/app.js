@@ -15,6 +15,7 @@ import * as telas from './telas.js';
 // classificação é uma pergunta de dados, e quem responde qual grupo vem
 // agora é aqui, porque "o que foi pulado" é estado de tela.
 import * as calc from './calculos.js';
+import * as ofx from './ofx.js';
 import * as conta from './conta.js';
 import * as tranca from './tranca.js';
 import * as tema from './tema.js';
@@ -64,6 +65,7 @@ async function iniciar() {
   ligarDialogoLancamento();
   ligarDialogoConta();
   ligarDialogoFatura();
+  ligarDialogoExtrato();
   ligarDialogoRecorrente();
   ligarDialogoConferencia();
   ligarClassificador();
@@ -918,6 +920,117 @@ function preencherSeletorDeCategorias(seletor, tipo, selecionado) {
 
 function preencherCategorias(tipo, selecionado) {
   preencherSeletorDeCategorias($('lancamento-categoria'), tipo, selecionado);
+}
+
+/* =============== conferir pelo extrato do banco ======================== */
+
+/* De qual conta é o arquivo aberto agora. */
+let extratoEmConferencia = null;
+
+/**
+ * O extrato do banco, comparado linha a linha com o que está lançado.
+ *
+ * A conferência que já existia compara SALDOS: diz que os dois se separaram,
+ * e não diz onde. Esta compara lançamentos, e por isso responde a pergunta
+ * seguinte — que é a que dá trabalho de responder na mão, rolando o extrato
+ * do banco ao lado do app.
+ *
+ * Nada acontece sozinho. O arquivo é lido, as três listas aparecem, e lançar
+ * ou não lançar é dele. Importar no automático é como o mesmo dinheiro entra
+ * duas vezes.
+ */
+function ligarDialogoExtrato() {
+  $('conferir-extrato').addEventListener('click', abrirConferenciaDeExtrato);
+  $('extrato-escolher').addEventListener('click', () => $('extrato-arquivo').click());
+  $('extrato-arquivo').addEventListener('change', lerExtrato);
+}
+
+function abrirConferenciaDeExtrato() {
+  const estado = dados.obter();
+  const contas = [...estado.contas].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
+
+  trocar($('extrato-conta'), contas.map((c, i) =>
+    el('option', { value: c.id, selected: i === 0, texto: c.nome })));
+
+  trocar($('extrato-resultado'), []);
+  $('extrato-ajuda').hidden = false;
+  extratoEmConferencia = null;
+  abrirDialogo('dialogo-extrato');
+}
+
+async function lerExtrato(evento) {
+  const arquivo = evento.target.files[0];
+  if (!arquivo) return;
+  evento.target.value = '';
+
+  // Lido como bytes, não como texto: o OFX do BB vem em windows-1252, e
+  // deixar o navegador adivinhar troca os acentos por lixo.
+  const conteudo = ofx.texto(new Uint8Array(await arquivo.arrayBuffer()));
+  const lido = ofx.ler(conteudo);
+
+  if (!lido.ok) {
+    recado(lido.erro);
+    return;
+  }
+  if (!lido.transacoes.length) {
+    trocar($('extrato-resultado'),
+      el('p', { class: 'ajuda', texto: 'Este extrato não tem nenhum lançamento.' }));
+    return;
+  }
+
+  mostrarConferenciaDeExtrato(lido.transacoes);
+}
+
+function mostrarConferenciaDeExtrato(transacoes) {
+  const contaId = $('extrato-conta').value;
+  extratoEmConferencia = { contaId, transacoes };
+
+  const estado = dados.obter();
+  const resultado = calc.conferirComOExtrato(estado, contaId, transacoes);
+
+  $('extrato-ajuda').hidden = true;
+  trocar($('extrato-resultado'),
+    telas.desenharConferenciaDeExtrato(resultado, estado, {
+      contaId,
+      aoLancarFaltantes: lancarOqueFalta,
+      aoUsarDataDoBanco: usarDataDoBanco,
+    }));
+}
+
+/** Redesenha com o mesmo arquivo: cada ação tira uma linha da lista. */
+function recontarExtrato() {
+  if (extratoEmConferencia) mostrarConferenciaDeExtrato(extratoEmConferencia.transacoes);
+  mostrarTelaCerta();
+}
+
+function lancarOqueFalta(faltando) {
+  const contaId = extratoEmConferencia.contaId;
+  const estado = dados.obter();
+
+  for (const t of faltando) {
+    const tipo = t.valor > 0 ? 'entrada' : 'saida';
+    dados.salvarLancamento({
+      tipo,
+      valor: Math.abs(t.valor),
+      data: t.data,
+      contaId,
+      contaDestinoId: null,
+      // O que o app já sabe reconhecer pelo nome, ele classifica sozinho —
+      // ele pediu para não ter trabalho manual. O que não reconhecer fica
+      // sem categoria e entra na fila do classificador, como qualquer outro.
+      categoriaId: categoriaProvavel(estado, t.descricao, tipo),
+      descricao: t.descricao,
+    });
+  }
+
+  recado(faltando.length === 1 ? 'Lançado.' : `${faltando.length} lançados.`);
+  recontarExtrato();
+}
+
+function usarDataDoBanco(par) {
+  dados.salvarLancamento({ ...par.noApp, data: par.noBanco.data });
+  recado('Data acertada.');
+  recontarExtrato();
 }
 
 /* ======================= diálogo da fatura ============================= */

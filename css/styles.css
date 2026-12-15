@@ -1871,3 +1871,69 @@ body.travado {
   .lancar span { display: inline; }
   .recado { bottom: 100px; }
 }
+
+/* ============== conferência pelo extrato do banco ===================== */
+
+.dialogo__vazio { width: 64px; }
+
+.extrato-topo { color: var(--texto-fraco); font-size: 0.8125rem; margin: 0; }
+
+/* O veredito é a resposta; o resto da tela é o detalhamento dela. */
+.extrato-veredito {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 4px;
+}
+
+.extrato-titulo {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--texto-suave);
+  margin: 14px 0 0;
+}
+
+/* Sem moldura: aqui não tem gráfico, tem lista (regra 6). O que separa uma
+   linha da outra é o fio, que é o mais barato que dá conta. */
+.extrato-lista { display: grid; }
+.extrato-lista > * + * { border-top: 1px solid var(--linha); }
+
+.extrato-linha {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 9px 0;
+}
+
+.extrato-linha__dia {
+  font-size: 0.75rem;
+  color: var(--texto-fraco);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Descrição de banco é longa e em caixa alta: uma linha só, cortada. */
+.extrato-linha__texto {
+  font-size: 0.875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.extrato-linha__valor {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Verde e vermelho só querem dizer entrou e saiu (regra 8). */
+.extrato-linha__valor--entrada { color: var(--entrada); }
+.extrato-linha__valor--saida { color: var(--texto); }
+
+.extrato-par { padding: 4px 0 10px; display: grid; gap: 6px; justify-items: start; }
+.extrato-par .ajuda { margin: 0; }
+
+#extrato-resultado { display: grid; gap: 8px; }
+#extrato-resultado .botao--largo { margin-top: 6px; }

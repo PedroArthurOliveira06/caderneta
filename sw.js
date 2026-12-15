@@ -18,7 +18,7 @@
    lembrar, eu esqueci sete vezes seguidas.
    ========================================================================= */
 
-const VERSAO = 'caderneta-2026-12-15-0916';
+const VERSAO = 'caderneta-2026-12-15-1652';
 
 const ARQUIVOS = [
   './',

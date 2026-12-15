@@ -1310,3 +1310,148 @@ test('sem histórico, sem categoria ou sem nome escrito, o campo abre vazio', ()
       categoriaId: 'pag', descricao: '  ' },
   ] }), '');
 });
+
+/* ================ conferir com o extrato do banco ====================== */
+
+const comBanco = {
+  contas: [
+    { id: 'bb', nome: 'Banco do Brasil', tipo: 'conta', saldoInicial: 0, ordem: 0 },
+    { id: 'cartao', nome: 'Cartão BB', tipo: 'cartao', saldoInicial: 0, ordem: 1 },
+  ],
+  categorias: [],
+  lancamentos: [],
+};
+
+test('o que bate some das listas, e sobra o que precisa de atenção', () => {
+  const e = { ...comBanco, lancamentos: [
+    { id: 'a', data: '2026-12-03', tipo: 'saida', valor: 4590, contaId: 'bb' },
+    { id: 'b', data: '2026-12-08', tipo: 'saida', valor: 1200, contaId: 'bb' },
+  ] };
+
+  const doBanco = [
+    { data: '2026-12-03', valor: -4590, descricao: 'MERCADO', id: '1' },
+    { data: '2026-12-10', valor: 53000, descricao: 'PIX RECEBIDO', id: '2' },
+  ];
+
+  const r = calc.conferirComOExtrato(e, 'bb', doBanco);
+
+  assert.equal(r.conferem, 1);
+  assert.deepEqual(r.faltando.map((t) => t.descricao), ['PIX RECEBIDO']);
+  assert.deepEqual(r.sobrando.map((l) => l.id), ['b']);
+  assert.equal(r.de, '2026-12-03');
+  assert.equal(r.ate, '2026-12-10');
+});
+
+test('transferência casa com o débito do extrato — o banco não sabe o que é transferência', () => {
+  // O pagamento da fatura é transferência no app e débito qualquer no banco.
+  // Pelo tipo nunca casariam; pelo efeito, são o mesmo dinheiro.
+  const e = { ...comBanco, lancamentos: [
+    { id: 'pag', data: '2026-12-10', tipo: 'transferencia', valor: 41280,
+      contaId: 'bb', contaDestinoId: 'cartao' },
+  ] };
+
+  const r = calc.conferirComOExtrato(e, 'bb',
+    [{ data: '2026-12-10', valor: -41280, descricao: 'PAGTO CARTAO', id: '1' }]);
+
+  assert.equal(r.conferem, 1);
+  assert.deepEqual(r.faltando, []);
+  assert.deepEqual(r.sobrando, []);
+});
+
+test('do outro lado, a mesma transferência casa com o crédito na fatura', () => {
+  const e = { ...comBanco, lancamentos: [
+    { id: 'pag', data: '2026-12-10', tipo: 'transferencia', valor: 41280,
+      contaId: 'bb', contaDestinoId: 'cartao' },
+  ] };
+
+  const r = calc.conferirComOExtrato(e, 'cartao',
+    [{ data: '2026-12-10', valor: 41280, descricao: 'PAGAMENTO RECEBIDO', id: '1' }]);
+
+  assert.equal(r.conferem, 1);
+});
+
+test('data trocada por um dia é UMA pendência, não duas', () => {
+  // Compra feita no dia 3, processada pelo banco no dia 4. Sem este cuidado
+  // ela apareceria como "falta lançar" E como "o banco não tem".
+  const e = { ...comBanco, lancamentos: [
+    { id: 'a', data: '2026-12-03', tipo: 'saida', valor: 4590, contaId: 'bb' },
+  ] };
+
+  const r = calc.conferirComOExtrato(e, 'bb',
+    [{ data: '2026-12-04', valor: -4590, descricao: 'MERCADO', id: '1' }]);
+
+  assert.deepEqual(r.faltando, []);
+  assert.deepEqual(r.sobrando, []);
+  assert.equal(r.datasDiferentes.length, 1);
+  assert.equal(r.datasDiferentes[0].noApp.id, 'a');
+  assert.equal(r.datasDiferentes[0].noBanco.data, '2026-12-04');
+});
+
+test('mesmo valor em semanas diferentes são duas coisas, não uma data trocada', () => {
+  const e = { ...comBanco, lancamentos: [
+    { id: 'a', data: '2026-12-03', tipo: 'saida', valor: 4590, contaId: 'bb' },
+    { id: 'ancora', data: '2026-12-02', tipo: 'saida', valor: 100, contaId: 'bb' },
+  ] };
+
+  // O arquivo cobre de 02 a 20, então os dois lados estão dentro dele.
+  const r = calc.conferirComOExtrato(e, 'bb', [
+    { data: '2026-12-02', valor: -100, descricao: 'ANCORA', id: '0' },
+    { data: '2026-12-20', valor: -4590, descricao: 'MERCADO', id: '1' },
+  ]);
+
+  assert.equal(r.datasDiferentes.length, 0);
+  assert.equal(r.faltando.length, 1);
+  assert.equal(r.sobrando.length, 1);
+});
+
+test('dois cafés iguais no mesmo dia precisam de dois lançamentos', () => {
+  const e = { ...comBanco, lancamentos: [
+    { id: 'a', data: '2026-12-03', tipo: 'saida', valor: 500, contaId: 'bb' },
+  ] };
+
+  const r = calc.conferirComOExtrato(e, 'bb', [
+    { data: '2026-12-03', valor: -500, descricao: 'CAFE', id: '1' },
+    { data: '2026-12-03', valor: -500, descricao: 'CAFE', id: '2' },
+  ]);
+
+  assert.equal(r.conferem, 1);
+  assert.equal(r.faltando.length, 1);
+  assert.deepEqual(r.sobrando, []);
+});
+
+test('o que está fora do período do arquivo não é acusado', () => {
+  // O arquivo é de dezembro; novembro não é buraco do arquivo, é o começo
+  // dele. Acusar seria culpar o extrato de não ser infinito.
+  const e = { ...comBanco, lancamentos: [
+    { id: 'velho', data: '2026-11-20', tipo: 'saida', valor: 9900, contaId: 'bb' },
+    { id: 'a', data: '2026-12-03', tipo: 'saida', valor: 4590, contaId: 'bb' },
+  ] };
+
+  const r = calc.conferirComOExtrato(e, 'bb',
+    [{ data: '2026-12-03', valor: -4590, descricao: 'MERCADO', id: '1' }]);
+
+  assert.equal(r.conferem, 1);
+  assert.deepEqual(r.sobrando, []);
+});
+
+test('lançamento de outro banco não entra na conferência deste', () => {
+  const e = { ...comBanco, lancamentos: [
+    { id: 'outro', data: '2026-12-03', tipo: 'saida', valor: 4590, contaId: 'cartao' },
+  ] };
+
+  const r = calc.conferirComOExtrato(e, 'bb',
+    [{ data: '2026-12-03', valor: -4590, descricao: 'MERCADO', id: '1' }]);
+
+  assert.equal(r.conferem, 0);
+  assert.equal(r.faltando.length, 1);
+  assert.deepEqual(r.sobrando, []);
+});
+
+test('arquivo sem transações não acusa nada', () => {
+  const e = { ...comBanco, lancamentos: [
+    { id: 'a', data: '2026-12-03', tipo: 'saida', valor: 4590, contaId: 'bb' },
+  ] };
+
+  const r = calc.conferirComOExtrato(e, 'bb', []);
+  assert.deepEqual(r, { conferem: 0, faltando: [], sobrando: [], datasDiferentes: [], de: '', ate: '' });
+});
