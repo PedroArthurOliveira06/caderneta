@@ -489,12 +489,6 @@
              placeholder="0,00" aria-label="Valor" required>
     </label>
 
-    <p class="ajuda ajuda--alerta" id="aviso-valor-da-fatura" hidden>
-      Confira no banco quanto foi debitado de verdade. Este valor é o que a
-      Caderneta calculou, e a fatura costuma fechar antes do fim do mês — o
-      banco pode ter cobrado outro número.
-    </p>
-
     <div class="campo">
       <label for="lancamento-data">Data</label>
       <input type="date" id="lancamento-data" required>
@@ -760,6 +754,63 @@
     <button type="button" id="excluir-conferencia" class="botao botao--texto botao--perigo botao--largo" hidden>
       Apagar esta conferência
     </button>
+  </form>
+</dialog>
+
+<!-- Pagar a fatura são duas coisas todo mês: alguém deposita o dinheiro e o
+     banco debita a fatura. Eram dois diálogos em fila, e o primeiro já foi
+     trocado para saída por engano: o mesmo pagamento saiu duas vezes do
+     banco. Numa tela só não há tipo para trocar, e a sobra aparece antes de
+     salvar — que é o número que importa. -->
+<dialog id="dialogo-fatura" class="dialogo">
+  <form id="form-fatura" method="dialog" class="formulario">
+    <header class="dialogo__topo">
+      <button type="button" class="botao botao--texto" data-fechar>Cancelar</button>
+      <strong id="dialogo-fatura-titulo">Pagar a fatura</strong>
+      <button type="submit" class="botao botao--texto botao--destaque">Lançar</button>
+    </header>
+
+    <div class="campo">
+      <label for="fatura-entrou">Quanto entrou na sua conta</label>
+      <label class="campo-valor">
+        <span class="campo-valor__moeda">R$</span>
+        <input type="text" id="fatura-entrou" inputmode="decimal" autocomplete="off"
+               placeholder="0,00" aria-label="Quanto entrou na sua conta">
+      </label>
+      <p class="ajuda">Deixe em branco se ninguém depositou neste mês.</p>
+    </div>
+
+    <div class="campo">
+      <label for="fatura-quem">Quem depositou</label>
+      <input type="text" id="fatura-quem" maxlength="40" autocomplete="off"
+             placeholder="Nome de quem mandou">
+    </div>
+
+    <div class="campo">
+      <label for="fatura-pago">Quanto o banco debitou da fatura</label>
+      <label class="campo-valor">
+        <span class="campo-valor__moeda">R$</span>
+        <input type="text" id="fatura-pago" inputmode="decimal" autocomplete="off"
+               placeholder="0,00" aria-label="Quanto o banco debitou" required>
+      </label>
+      <p class="ajuda ajuda--alerta">
+        Confira no app do banco quanto saiu de verdade. Este valor é o que a
+        Caderneta calculou, e a fatura costuma fechar antes do fim do mês — o
+        banco pode ter cobrado outro número.
+      </p>
+    </div>
+
+    <p class="ajuda fatura-sobra" id="fatura-sobra" hidden></p>
+
+    <div class="campo">
+      <label for="fatura-data">Data</label>
+      <input type="date" id="fatura-data" required>
+    </div>
+
+    <div class="campo" id="campo-fatura-banco">
+      <label for="fatura-banco">De qual banco</label>
+      <select id="fatura-banco"></select>
+    </div>
   </form>
 </dialog>
 

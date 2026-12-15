@@ -63,6 +63,7 @@ async function iniciar() {
   ligarLancamentoRapido();
   ligarDialogoLancamento();
   ligarDialogoConta();
+  ligarDialogoFatura();
   ligarDialogoRecorrente();
   ligarDialogoConferencia();
   ligarClassificador();
@@ -777,16 +778,6 @@ function ligarDialogoLancamento() {
 
     // Segunda metade do pagamento da fatura. Pego e zerado antes de abrir,
     // para não haver chance de a fila disparar duas vezes.
-    const proximo = faturaPendente;
-    faturaPendente = null;
-    if (proximo) {
-      recado('Recebimento lançado. Agora o débito da fatura.');
-      // Num tempo à parte: o diálogo atual só fecha DEPOIS deste handler, e
-      // abrir o próximo agora seria desfeito pelo fechamento do de cima.
-      setTimeout(() => abrirLancamento(null, proximo), 0);
-      return;
-    }
-
     recado(registro.id ? 'Lançamento atualizado.' : 'Lançado.');
   });
 }
@@ -929,77 +920,150 @@ function preencherCategorias(tipo, selecionado) {
   preencherSeletorDeCategorias($('lancamento-categoria'), tipo, selecionado);
 }
 
-/**
- * Abre o lançamento da fatura já preenchido: banco, cartão, valor e dia.
- *
- * Pagar fatura é sempre a mesma transferência, com números que o app já
- * conhece. Fazer a pessoa redigitar o que está escrito na tela acima seria
- * pedir para ela errar um centavo.
- *
- * A data é a do vencimento, não a de hoje — e se ela já passou, é a de hoje:
- * um pagamento atrasado aconteceu quando aconteceu.
- */
-/* Quando o primeiro dos dois lançamentos é salvo, este guarda o segundo. */
-let faturaPendente = null;
+/* ======================= diálogo da fatura ============================= */
+
+/* A fatura que o diálogo aberto está pagando. */
+let faturaEmPagamento = null;
 
 /**
- * Pagar a fatura são DUAS coisas na vida dele, e o botão faz as duas em fila.
+ * Pagar a fatura são DUAS coisas na vida dele, e sempre as mesmas duas:
+ * alguém deposita o dinheiro na conta e o banco debita a fatura.
  *
- * Todo mês alguém lhe manda o dinheiro da fatura — isso é ENTRADA no banco,
- * em valor redondo (R$ 333,00 para uma fatura de R$ 332,95) — e o banco
- * debita a fatura em valor exato, que é TRANSFERÊNCIA para o cartão. As duas
- * estão nos dados dele desde março, lançadas à mão.
+ * Eram dois diálogos de lançamento em fila, e o primeiro vinha escrito "Para
+ * a fatura do cartão" — palavras que se leem como dinheiro SAINDO. O tipo foi
+ * trocado para saída e salvo; o débito veio atrás assim mesmo, e o mesmo
+ * pagamento saiu duas vezes do banco. O conserto não é avisar melhor: é não
+ * haver tipo para trocar.
  *
- * A entrada vem primeiro porque é a que precisa de edição: o valor exato da
- * fatura é só um ponto de partida, e o que ele recebeu quase nunca bate com
- * o centavo. O débito vem depois, com o valor certo, e é ele que faz o aviso
- * vermelho sumir.
+ * Numa tela só, os dois números ficam lado a lado e a SOBRA aparece antes de
+ * salvar. É ela que ele quer saber: o pai manda quase sempre um pouco a mais
+ * que a fatura, e o que passa fica na conta dele.
  */
 function pagarFatura(fatura) {
+  faturaEmPagamento = fatura;
+
   const bancos = dados.obter().contas
     .filter((c) => dados.tipoDaConta(c) === 'conta')
     .sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
 
-  const banco = bancos.length ? bancos[0].id : '';
-  const data = fatura.vencimento > hoje ? hoje : fatura.vencimento;
+  $('dialogo-fatura-titulo').textContent = `Pagar a fatura do ${fatura.conta.nome}`;
 
-  // Procurada pelo nome, e aceitando não achar: quem apagou ou renomeou a
-  // categoria não pode ficar sem o botão por causa disso.
-  const pagamento = dados.categoriasDe('entrada')
-    .find((c) => fmt.simplificar(c.nome).includes('pagamento do cartao'));
+  trocar($('fatura-banco'), bancos.map((c, i) =>
+    el('option', { value: c.id, selected: i === 0, texto: c.nome })));
+  // Com um banco só não há escolha a fazer, e o campo seria uma pergunta
+  // cuja resposta já está dada.
+  $('campo-fatura-banco').hidden = bancos.length < 2;
 
-  abrirLancamento(null, {
-    tipo: 'entrada',
-    contaId: banco,
-    contaDestinoId: null,
-    categoriaId: pagamento ? pagamento.id : null,
-    valor: fatura.falta,
-    data,
-    descricao: `Para a fatura do ${fatura.conta.nome}`,
+  $('fatura-entrou').value = '';
+  // Quem depositou é a mesma pessoa todo mês: o app lembra da última vez em
+  // vez de pedir de novo.
+  $('fatura-quem').value = calc.quemCostumaDepositar(dados.obter()) || '';
+  $('fatura-pago').value = fmt.valor(fatura.falta);
+
+  // A data do vencimento, não a de hoje — e se ela já passou, a de hoje: um
+  // pagamento atrasado aconteceu quando aconteceu.
+  $('fatura-data').value = fatura.vencimento > hoje ? hoje : fatura.vencimento;
+
+  mostrarSobra();
+  abrirDialogo('dialogo-fatura');
+  $('fatura-entrou').focus();
+}
+
+/** A conta que ele faz de cabeça, feita na tela antes de salvar. */
+function mostrarSobra() {
+  const entrou = fmt.paraCentavos($('fatura-entrou').value);
+  const pago = fmt.paraCentavos($('fatura-pago').value);
+  const linha = $('fatura-sobra');
+
+  if (!entrou || !pago) {
+    linha.hidden = true;
+    return;
+  }
+
+  const sobra = entrou - pago;
+  linha.hidden = false;
+  linha.classList.toggle('fatura-sobra--falta', sobra < 0);
+  linha.textContent = sobra >= 0
+    ? `Sobra ${fmt.moeda(sobra)} na sua conta.`
+    : `Falta ${fmt.moeda(-sobra)} para cobrir a fatura.`;
+}
+
+function ligarDialogoFatura() {
+  aplicarMascaraDeValor($('fatura-entrou'));
+  aplicarMascaraDeValor($('fatura-pago'));
+
+  $('fatura-entrou').addEventListener('input', mostrarSobra);
+  $('fatura-pago').addEventListener('input', mostrarSobra);
+
+  $('form-fatura').addEventListener('submit', (evento) => {
+    const fatura = faturaEmPagamento;
+    if (!fatura) return;
+
+    const pago = fmt.paraCentavos($('fatura-pago').value);
+    if (pago <= 0) {
+      evento.preventDefault();
+      recado('Informe quanto o banco debitou.');
+      $('fatura-pago').focus();
+      return;
+    }
+
+    const entrou = fmt.paraCentavos($('fatura-entrou').value);
+    const bancoId = $('fatura-banco').value;
+    const data = $('fatura-data').value;
+
+    // O débito é o que mexe nas duas contas; é por ele que se pergunta se
+    // isto já foi lançado. Tocar duas vezes em "Lançar pagamento" no mesmo
+    // mês é a forma mais fácil de pagar a mesma fatura duas vezes.
+    const debito = {
+      tipo: 'transferencia',
+      valor: pago,
+      data,
+      contaId: bancoId,
+      contaDestinoId: fatura.conta.id,
+      categoriaId: null,
+      descricao: `Fatura do ${fatura.conta.nome}`,
+    };
+
+    const iguais = calc.possiveisRepetidos(dados.obter(), debito);
+    if (iguais.length) {
+      const outro = iguais[0];
+      const nome = calc.rotuloDoLancamento(dados.obter(), outro);
+      if (!confirm(`Já existe "${nome}" de ${fmt.moeda(outro.valor)} neste banco`
+        + ` no dia ${fmt.dataCurta(outro.data)}. Lançar assim mesmo?`)) {
+        evento.preventDefault();
+        return;
+      }
+    }
+
+    // O depósito só existe se houve depósito: há meses em que ninguém manda.
+    if (entrou > 0) {
+      const pagamento = dados.categoriasDe('entrada')
+        .find((c) => fmt.simplificar(c.nome).includes('pagamento do cartao'));
+
+      dados.salvarLancamento({
+        tipo: 'entrada',
+        valor: entrou,
+        data,
+        contaId: bancoId,
+        contaDestinoId: null,
+        categoriaId: pagamento ? pagamento.id : null,
+        descricao: $('fatura-quem').value.trim() || `Para a fatura do ${fatura.conta.nome}`,
+      });
+    }
+
+    dados.salvarLancamento(debito);
+    faturaEmPagamento = null;
+
+    const sobra = entrou - pago;
+    recado(entrou > 0 && sobra > 0
+      ? `Fatura paga. Sobraram ${fmt.moeda(sobra)} na conta.`
+      : 'Fatura paga.');
   });
-
-  // DEPOIS de abrir: `abrirLancamento` limpa a fila, para um lançamento
-  // qualquer nunca puxar o débito de uma fatura atrás de si.
-  faturaPendente = {
-    tipo: 'transferencia',
-    contaId: banco,
-    contaDestinoId: fatura.conta.id,
-    valor: fatura.falta,
-    data,
-    descricao: `Fatura do ${fatura.conta.nome}`,
-    // Só este dos dois: o que ele recebe ele sabe de cor, o que o banco
-    // debitou é que precisa ser olhado.
-    conferirNoBanco: true,
-  };
 }
 
 function abrirLancamento(lancamentoId, pronto) {
   const dialogo = $('dialogo-lancamento');
   const existente = lancamentoId ? dados.lancamento(lancamentoId) : null;
-
-  // Abriu o diálogo, a fila da fatura morre: quem desistiu da entrada no meio
-  // do caminho não pode ver o débito aparecer ao salvar um café, dias depois.
-  faturaPendente = null;
 
   /* O aviso de que o valor é palpite.
    *
@@ -1008,8 +1072,6 @@ function abrirLancamento(lancamentoId, pronto) {
    * abaixo da verdade. O número que eu ofereço é a soma das compras do mês,
    * e a fatura fecha antes do fim do mês: os dois batem quase sempre, e
    * "quase sempre" é o que faz ninguém conferir. */
-  $('aviso-valor-da-fatura').hidden = !(pronto && pronto.conferirNoBanco);
-
   tipoEmEdicao = existente ? existente.tipo : (pronto ? pronto.tipo : 'saida');
   naturezaEmEdicao = existente && existente.natureza === 'corrente' ? 'corrente' : 'esporadico';
   $('dialogo-titulo').textContent = existente

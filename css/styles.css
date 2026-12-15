@@ -1540,6 +1540,25 @@ button { font: inherit; color: inherit; }
    uma ajuda cinza igual às outras — justo ela, que existe para ser notada. */
 .ajuda--alerta { color: var(--saida); font-weight: 600; }
 
+/* A sobra do pagamento da fatura.
+ *
+ * O pai dele manda quase sempre um pouco a mais que a fatura, então sobra
+ * dinheiro na conta todo mês — e é esse o número que ele quer ver antes de
+ * salvar, não os dois que acabou de digitar. Por isso é maior que a ajuda
+ * em volta e fica entre os dois campos que o produzem. */
+.fatura-sobra {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--superficie-2);
+}
+
+/* Faltar dinheiro para a fatura é problema, e problema tem a cor do aviso. */
+.fatura-sobra--falta { color: var(--saida); }
+
 /* =========================== botões =================================== */
 
 .botao {

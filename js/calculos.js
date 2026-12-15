@@ -588,20 +588,29 @@ export function historicoDaCategoria(estado, categoriaId, ano, mes, quantidade =
  * contado sem as compras. Nenhum apareceu como erro — apareceram como saldo,
  * e ficaram meses assim.
  *
- * O critério é estreito de propósito: mesma conta, mesmo dia, mesmo valor.
- * Dois cafés de R$ 5,00 no mesmo dia existem, então isto PERGUNTA, nunca
- * impede. Tipo diferente conta: uma entrada de 200 e uma saída de 200 no
- * mesmo dia são o par de uma transferência, não uma duplicata.
+ * O critério é o EFEITO na conta, não o tipo: mesmo dia, mesma conta, mesmo
+ * tanto entrando ou saindo. Dois cafés de R$ 5,00 no mesmo dia existem,
+ * então isto PERGUNTA, nunca impede.
+ *
+ * Comparar tipo era o furo. Um pagamento de fatura foi lançado duas vezes no
+ * mesmo banco — uma como saída, outra como transferência para o cartão — e,
+ * por serem tipos diferentes, nenhum aviso apareceu: a conta ficou uma fatura
+ * inteira abaixo da verdade. Pelo efeito, os dois tiram o mesmo dinheiro da
+ * mesma conta no mesmo dia, e isso basta para perguntar.
+ *
+ * O efeito também é o que mantém de pé o motivo do critério antigo: uma
+ * entrada de 200 e uma saída de 200 no mesmo banco têm efeitos OPOSTOS, e
+ * seguem sem se confundir uma com a outra.
  */
 export function possiveisRepetidos(estado, dados) {
   if (!dados || !dados.contaId || !dados.data || !dados.valor) return [];
-  const valor = Math.abs(dados.valor);
+  const tocadas = [dados.contaId, dados.contaDestinoId].filter(Boolean);
   return estado.lancamentos.filter((l) => l.id !== dados.id
     && l.data === dados.data
-    && l.tipo === dados.tipo
-    && Math.abs(l.valor) === valor
-    && (l.contaId === dados.contaId
-      || (l.tipo === 'transferencia' && l.contaDestinoId === dados.contaId)));
+    && tocadas.some((conta) => {
+      const efeito = efeitoNaConta(dados, conta);
+      return efeito !== 0 && efeitoNaConta(l, conta) === efeito;
+    }));
 }
 
 /* ====================== conferir com o banco =========================== */
@@ -771,4 +780,28 @@ export function quandoVence(l, ano, mes, ehMesCorrente) {
   return ehMesCorrente
     ? `o que fechar este mês vence em ${data}`
     : `a pagar em ${data}/${String(a).slice(2)}`;
+}
+
+/**
+ * O nome de quem costuma depositar o dinheiro da fatura.
+ *
+ * Todo mês é a mesma pessoa — no caso dele, o pai — e digitar o nome de novo
+ * é trabalho que o app já tem como poupar: a última entrada com a categoria
+ * "Pagamento do Cartão" diz quem foi.
+ *
+ * Olha a última e não a mais frequente de propósito: se a pessoa mudar, o
+ * app muda junto no mês seguinte, sem precisar de nada.
+ */
+export function quemCostumaDepositar(estado) {
+  const categoria = (estado.categorias || [])
+    .find((c) => c.tipo === 'entrada' && simplificar(c.nome).includes('pagamento do cartao'));
+  if (!categoria) return '';
+
+  const entradas = (estado.lancamentos || [])
+    .filter((l) => l.tipo === 'entrada'
+      && l.categoriaId === categoria.id
+      && String(l.descricao || '').trim())
+    .sort((a, b) => String(a.data).localeCompare(String(b.data)));
+
+  return entradas.length ? entradas[entradas.length - 1].descricao.trim() : '';
 }

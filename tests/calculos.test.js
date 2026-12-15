@@ -1184,3 +1184,129 @@ test('app vazio, ou mês anterior ao primeiro lançamento, dá um mês', () => {
   };
   assert.equal(calc.mesesDeHistorico(e, 2026, 5, 12), 1);
 });
+
+/* ================= duplicata pelo efeito, não pelo tipo ================= */
+
+const bancoECartao = {
+  contas: [
+    { id: 'bb', nome: 'Banco do Brasil', tipo: 'conta', saldoInicial: 0, ordem: 0 },
+    { id: 'itau', nome: 'Itaú', tipo: 'conta', saldoInicial: 0, ordem: 1 },
+    { id: 'cartao', nome: 'Cartão BB', tipo: 'cartao', saldoInicial: 0, ordem: 2 },
+  ],
+  categorias: [],
+  lancamentos: [],
+};
+
+test('o pagamento da fatura lançado duas vezes é visto, mesmo em tipos diferentes', () => {
+  // A saída já estava salva e a transferência vinha atrás. Os dois tiram o
+  // mesmo tanto do mesmo banco no mesmo dia: é o mesmo pagamento, duas vezes.
+  const e = { ...bancoECartao, lancamentos: [
+    { id: 'ja', data: '2026-12-10', tipo: 'saida', valor: 41280, contaId: 'bb' },
+  ] };
+
+  const vindo = { data: '2026-12-10', tipo: 'transferencia', valor: 41280,
+    contaId: 'bb', contaDestinoId: 'cartao' };
+
+  assert.deepEqual(calc.possiveisRepetidos(e, vindo).map((l) => l.id), ['ja']);
+});
+
+test('entrada e saída do mesmo valor no mesmo banco não se confundem', () => {
+  // Efeitos opostos: uma põe, a outra tira. Nunca foram duplicata.
+  const e = { ...bancoECartao, lancamentos: [
+    { id: 'entrou', data: '2026-12-10', tipo: 'entrada', valor: 20000, contaId: 'bb' },
+  ] };
+
+  assert.deepEqual(
+    calc.possiveisRepetidos(e, { data: '2026-12-10', tipo: 'saida', valor: 20000, contaId: 'bb' }),
+    []);
+});
+
+test('o dinheiro que já chegou por transferência não entra de novo à mão', () => {
+  // O erro de 22/09/2026: saldo inicial da caixinha E transferência para ela.
+  const e = { ...bancoECartao, lancamentos: [
+    { id: 'veio', data: '2026-12-10', tipo: 'transferencia', valor: 30834,
+      contaId: 'bb', contaDestinoId: 'itau' },
+  ] };
+
+  const aMao = { data: '2026-12-10', tipo: 'entrada', valor: 30834, contaId: 'itau' };
+  assert.deepEqual(calc.possiveisRepetidos(e, aMao).map((l) => l.id), ['veio']);
+});
+
+test('as duas pernas de uma transferência lançadas à mão não são duplicata', () => {
+  // Saiu de um banco, entrou no outro: contas diferentes, nada em comum.
+  const e = { ...bancoECartao, lancamentos: [
+    { id: 'saiu', data: '2026-12-10', tipo: 'saida', valor: 20000, contaId: 'bb' },
+  ] };
+
+  assert.deepEqual(
+    calc.possiveisRepetidos(e, { data: '2026-12-10', tipo: 'entrada', valor: 20000, contaId: 'itau' }),
+    []);
+});
+
+test('dois cafés de R$ 5,00 no mesmo dia ainda perguntam — e só perguntam', () => {
+  const e = { ...bancoECartao, lancamentos: [
+    { id: 'cafe1', data: '2026-12-10', tipo: 'saida', valor: 500, contaId: 'bb' },
+  ] };
+
+  assert.equal(calc.possiveisRepetidos(e,
+    { data: '2026-12-10', tipo: 'saida', valor: 500, contaId: 'bb' }).length, 1);
+
+  // Dia diferente, pergunta nenhuma.
+  assert.deepEqual(calc.possiveisRepetidos(e,
+    { data: '2026-12-11', tipo: 'saida', valor: 500, contaId: 'bb' }), []);
+});
+
+test('editar um lançamento não o acusa de ser cópia de si mesmo', () => {
+  const e = { ...bancoECartao, lancamentos: [
+    { id: 'esse', data: '2026-12-10', tipo: 'saida', valor: 500, contaId: 'bb' },
+  ] };
+
+  assert.deepEqual(calc.possiveisRepetidos(e,
+    { id: 'esse', data: '2026-12-10', tipo: 'saida', valor: 500, contaId: 'bb' }), []);
+});
+
+/* =================== quem costuma depositar ============================ */
+
+const comPagamento = {
+  contas: [{ id: 'bb', nome: 'Banco do Brasil', tipo: 'conta', saldoInicial: 0 }],
+  categorias: [{ id: 'pag', nome: 'Pagamento do Cartão', tipo: 'entrada' }],
+  lancamentos: [],
+};
+
+test('o app lembra de quem mandou o dinheiro da fatura no mês passado', () => {
+  const e = { ...comPagamento, lancamentos: [
+    { id: '1', data: '2026-10-10', tipo: 'entrada', valor: 50000, contaId: 'bb',
+      categoriaId: 'pag', descricao: 'Sandro Arthur' },
+    { id: '2', data: '2026-11-10', tipo: 'entrada', valor: 53000, contaId: 'bb',
+      categoriaId: 'pag', descricao: 'Sandro Arthur' },
+  ] };
+
+  assert.equal(calc.quemCostumaDepositar(e), 'Sandro Arthur');
+});
+
+test('se mudar quem deposita, o app muda junto — vale a última', () => {
+  const e = { ...comPagamento, lancamentos: [
+    { id: '1', data: '2026-09-10', tipo: 'entrada', valor: 50000, contaId: 'bb',
+      categoriaId: 'pag', descricao: 'Sandro Arthur' },
+    { id: '2', data: '2026-10-10', tipo: 'entrada', valor: 50000, contaId: 'bb',
+      categoriaId: 'pag', descricao: 'Sandro Arthur' },
+    { id: '3', data: '2026-11-10', tipo: 'entrada', valor: 53000, contaId: 'bb',
+      categoriaId: 'pag', descricao: 'Maria' },
+  ] };
+
+  assert.equal(calc.quemCostumaDepositar(e), 'Maria');
+});
+
+test('sem histórico, sem categoria ou sem nome escrito, o campo abre vazio', () => {
+  assert.equal(calc.quemCostumaDepositar(comPagamento), '');
+
+  assert.equal(calc.quemCostumaDepositar({
+    contas: [], categorias: [], lancamentos: [],
+  }), '');
+
+  // Lançamento sem descrição não vira nome de ninguém.
+  assert.equal(calc.quemCostumaDepositar({ ...comPagamento, lancamentos: [
+    { id: '1', data: '2026-11-10', tipo: 'entrada', valor: 53000, contaId: 'bb',
+      categoriaId: 'pag', descricao: '  ' },
+  ] }), '');
+});
