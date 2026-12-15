@@ -82,7 +82,7 @@ testáveis sem navegador.
 
 ```bash
 npm run dev      # http://localhost:4173 (servidor próprio, sem dependências)
-npm test         # 210 testes, Node puro, sem instalar nada
+npm test         # 191 testes, Node puro, sem instalar nada
 npm run versao   # OBRIGATÓRIO antes de cada publicação (ver armadilhas)
 npm run icones   # regera icons/
 ```
@@ -99,7 +99,6 @@ js/calculos.js      saldos, totais, fatura, natureza — funções puras
 js/interpretar.js   "mercado 45" -> lançamento; atalhos frequentes
 js/segredo.js       embaralha o PIN (PBKDF2)
 js/mapear.js        formato do app <-> formato do banco
-js/ofx.js           lê o extrato que o banco exporta (OFX 1.x e 2.x)
 js/servidor.js      Supabase por fetch puro: entrar, ler, gravar
 js/dados.js         estado, localStorage, fila de envio, importação
 js/tema.js          claro / escuro / automático
@@ -175,8 +174,7 @@ No ar: **https://pedroarthuroliveira06.github.io/caderneta/**
 - Bancos: Banco do Brasil (amarelo), Nubank (roxo), Itaú (laranja),
   Cartão BB (azul), Caixinha do Nubank (roxo claro)
 
-**Pronto:** conferir com o banco, conferir pelo EXTRATO (arquivo OFX),
-aviso de lançamento repetido, patrimônio
+**Pronto:** conferir com o banco, aviso de lançamento repetido, patrimônio
 mês a mês, categoria comparada com o MÊS ANTERIOR, histórico de uma
 categoria, de onde veio o dinheiro, cartão de crédito, parcelamento,
 caixinha, lançar escrevendo,
@@ -187,7 +185,7 @@ busca em todo o histórico, gastos que se repetem todo mês, classificador em
 lote, categoria aprendida pelo nome, aviso de categoria que subiu em relação
 ao mês passado, cor por categoria.
 
-A cada envio o GitHub roda sozinho os 210 testes e confere se a versão foi
+A cada envio o GitHub roda sozinho os 191 testes e confere se a versão foi
 carimbada — inclusive se o commit mexeu no app sem carimbar, que é o erro
 que os três arquivos de versão concordando entre si NÃO pegam.
 
@@ -204,14 +202,25 @@ testar com navegador de mentira é só o encanamento.
 **A lista que ele pediu acabou.** Sobrava a previsão de quanto sobra no fim
 do mês, e em 21/09/2026 ele disse que não quer.
 
-**Pendências com ele:** confirmar se o OFX do BB, do Nubank e do Itaú é
-lido direito — o leitor foi escrito contra o padrão e testado com arquivos
-de mentira, porque os dele eu não tenho. Se algum banco mandar algo que o
-leitor não entenda, é `js/ofx.js` que muda, e só ele.
+**Pendências com ele:** (nenhuma aberta)
 
-**Integração com banco: a conclusão da pesquisa de 15/12/2026.** Ele
+**Ele NÃO quer conferir pelo extrato do banco. Não reconstruir.** Em
+15/12/2026 ele perguntou sobre integração com banco, mandou fazer a leitura
+de OFX, e ao ver pronto disse: "vou fazer manual mesmo, não quero pelo
+extrato do banco". Foi removido no mesmo dia. **O código está no commit
+`f6a9744`** — `js/ofx.js`, `calc.conferirComOExtrato`,
+`telas.desenharConferenciaDeExtrato` e 28 testes, tudo funcionando e
+verificado em tela. Se um dia ele voltar ao assunto, é `git show f6a9744`,
+não escrever de novo.
+
+A lição é minha, não dele: eu construí a coisa inteira antes de ele ver
+qualquer parte. Para uma funcionalidade que MUDA O JEITO DE USAR — e não
+só conserta o que já existe —, mostrar a tela antes de ligá-la por baixo
+teria custado uma hora em vez de uma tarde.
+
+**Integração com banco: a pesquisa de 15/12/2026 continua valendo.** Ele
 perguntou se dá para o app falar com os bancos (BB, Nubank, Itaú). Dá, e
-sai de graça para o caso dele, mas não foi esse o caminho escolhido agora:
+sai de graça para o caso dele, mas ele não quis esse caminho:
 
 - Open Finance exige ser instituição autorizada pelo Banco Central. Um app
   pessoal nunca será. O caminho é um intermediário já autorizado.
@@ -226,9 +235,9 @@ sai de graça para o caso dele, mas não foi esse o caminho escolhido agora:
   navegador, então precisaria de uma função no Supabase buscando todo dia.
   A pausa do Supabase em 23/11 mostrou o que uma dependência externa cobra.
 
-Por isso a escolha foi o OFX primeiro: mesma tela, mesma comparação, sem
-serviço externo nenhum. Se um dia ele quiser automático, o que muda é só
-QUEM busca o arquivo — a tela e `conferirComOExtrato` continuam iguais.
+A escolha era o OFX primeiro, por não depender de serviço nenhum. Ele
+recusou os dois: conferir com o banco segue sendo digitar o saldo à mão,
+que é o que ele já fazia e o que ele quer.
 
 - `db/RODAR-NO-SUPABASE-gastos-que-se-repetem.sql` — rodado em 21/09/2026,
   e a Apple e o Spotify sobreviveram (conferido no backup dele). Resolvido.

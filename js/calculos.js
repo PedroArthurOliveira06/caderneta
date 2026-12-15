@@ -9,7 +9,7 @@
    de gastos mentir para o dono.
    ========================================================================= */
 
-import { simplificar, valor as textoDoValor, dataCurta, deslocarMes, limitesDoMes, somarDias, diasEntre } from './formato.js';
+import { simplificar, valor as textoDoValor, dataCurta, deslocarMes, limitesDoMes, somarDias } from './formato.js';
 
 /** Quanto o lançamento mexe no saldo DESTA conta. Positivo entra, negativo sai. */
 export function efeitoNaConta(lancamento, contaId) {
@@ -804,94 +804,4 @@ export function quemCostumaDepositar(estado) {
     .sort((a, b) => String(a.data).localeCompare(String(b.data)));
 
   return entradas.length ? entradas[entradas.length - 1].descricao.trim() : '';
-}
-
-/* ==================== conferir com o extrato do banco ==================== */
-
-/**
- * Um lançamento pode estar no app com a data de um ou dois dias de diferença
- * da que o banco registrou: a compra é feita hoje e o banco processa amanhã.
- * Acima disso já são coisas distintas.
- */
-const JANELA_DE_DATA = 4;
-
-/**
- * Compara o extrato que o banco exportou com o que está no app.
- *
- * Esta é a função que o OFX existe para alimentar. Ela não lança nada e não
- * apaga nada: devolve as três listas que a tela mostra, e quem decide é ele.
- *
- * O casamento é pelo EFEITO na conta, nunca pelo tipo (regra 12). O extrato
- * do banco não sabe o que é transferência: o pagamento da fatura aparece lá
- * como um débito qualquer, e no app é transferência para o cartão. Os dois
- * tiram o mesmo tanto da mesma conta, e é só isso que precisa bater.
- *
- * A comparação vive DENTRO do período do arquivo. Fora dele o app sabe de
- * coisas que o arquivo nem tenta contar, e listá-las como "o banco não tem"
- * seria acusar o arquivo de um buraco que é só o começo dele.
- */
-export function conferirComOExtrato(estado, contaId, transacoes) {
-  const doBanco = (transacoes || []).filter((t) => t && t.data && t.valor);
-  const vazio = { conferem: 0, faltando: [], sobrando: [], datasDiferentes: [], de: '', ate: '' };
-  if (!doBanco.length) return vazio;
-
-  const datas = doBanco.map((t) => t.data).sort();
-  const de = datas[0];
-  const ate = datas[datas.length - 1];
-
-  // A janela de busca é mais larga que o arquivo nos dois lados. Sem isso,
-  // uma compra lançada no dia 3 e processada pelo banco no dia 4 — logo na
-  // primeira linha do arquivo — nunca acharia o seu par, porque o dia 3
-  // ficaria de fora. O que é acusado de sobrar continua sendo só o que cai
-  // DENTRO do arquivo; a folga serve para parear, não para cobrar.
-  const doApp = (estado.lancamentos || [])
-    .filter((l) => l.data >= somarDias(de, -JANELA_DE_DATA)
-      && l.data <= somarDias(ate, JANELA_DE_DATA)
-      && efeitoNaConta(l, contaId) !== 0)
-    .map((l) => ({ lancamento: l, data: l.data, valor: efeitoNaConta(l, contaId) }));
-
-  // Um a um, e cada lançamento do app só casa UMA vez: dois cafés de R$ 5,00
-  // no mesmo dia são dois no banco e precisam ser dois aqui.
-  const sobrando = [...doApp];
-  const faltando = [];
-  let conferem = 0;
-
-  for (const t of doBanco) {
-    const i = sobrando.findIndex((a) => a.data === t.data && a.valor === t.valor);
-    if (i >= 0) {
-      sobrando.splice(i, 1);
-      conferem += 1;
-    } else {
-      faltando.push(t);
-    }
-  }
-
-  // O que sobrou dos dois lados, com o mesmo valor e data perto, é a MESMA
-  // coisa com a data trocada. Sem este passo ela apareceria duas vezes — uma
-  // como "falta lançar", outra como "o banco não tem — e as duas estariam
-  // erradas, porque o lançamento existe e o dinheiro saiu.
-  const datasDiferentes = [];
-  for (let i = faltando.length - 1; i >= 0; i -= 1) {
-    const t = faltando[i];
-    const j = sobrando.findIndex((a) => a.valor === t.valor
-      && Math.abs(diasEntre(a.data, t.data)) <= JANELA_DE_DATA);
-    if (j < 0) continue;
-
-    datasDiferentes.unshift({ noBanco: t, noApp: sobrando[j].lancamento });
-    sobrando.splice(j, 1);
-    faltando.splice(i, 1);
-  }
-
-  return {
-    conferem,
-    faltando,
-    // Só o que o arquivo cobre. O que ficou na folga das bordas não é buraco
-    // do extrato: é o começo e o fim dele.
-    sobrando: sobrando
-      .filter((a) => a.data >= de && a.data <= ate)
-      .map((a) => a.lancamento),
-    datasDiferentes,
-    de,
-    ate,
-  };
 }
