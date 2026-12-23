@@ -547,3 +547,28 @@ test('ordenar para mostrar não reordena o estado', () => {
   assert.deepEqual(dados.obter().categorias.map((c) => c.nome), antes);
   assert.equal(antes[antes.length - 1], 'Abacate', 'a última criada continua por último');
 });
+
+/* Ele tirou a conferência com o banco em 22/12/2026, mas os backups dele —
+   e as 6 linhas que ficaram no Supabase — ainda têm conferências dentro.
+   Restaurar um desses não pode quebrar nem engolir os lançamentos. */
+test('backup antigo, com conferências dentro, restaura sem tropeçar', () => {
+  const antigo = JSON.stringify({
+    versao: 1,
+    contas: [{ id: 'bb', nome: 'Banco', tipo: 'conta', saldoInicial: 1000, ordem: 0 }],
+    categorias: [{ id: 'ali', nome: 'Alimentação', tipo: 'saida' }],
+    lancamentos: [
+      { id: 'l1', data: '2026-12-03', tipo: 'saida', valor: 4500, contaId: 'bb', categoriaId: 'ali' },
+    ],
+    recorrentes: [],
+    conferencias: [{ id: 'c1', contaId: 'bb', data: '2026-12-01', saldoInformado: 999 }],
+  });
+
+  const r = dados.importarJSON(antigo);
+
+  assert.equal(r.ok, true);
+  assert.equal(dados.obter().lancamentos.length, 1);
+  assert.equal(dados.obter().contas.length, 1);
+
+  // E não deixa o campo morto para trás no estado.
+  assert.equal(dados.obter().conferencias, undefined);
+});

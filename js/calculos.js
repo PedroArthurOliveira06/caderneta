@@ -613,65 +613,6 @@ export function possiveisRepetidos(estado, dados) {
     }));
 }
 
-/* ====================== conferir com o banco =========================== */
-
-/** Depois disto, a conta merece uma olhada. Um mês é o ritmo do extrato. */
-const DIAS_ATE_COBRAR_CONFERENCIA = 30;
-
-/**
- * Como está a conta em relação ao que o banco disse na última conferência.
- *
- * `diferenca` é sempre **app menos banco**, e o sinal importa: nos três erros
- * de 22/09/2026 ele era POSITIVO, porque o app tinha dinheiro a mais — o
- * mesmo dinheiro contado duas vezes. Diferença negativa é o contrário, algo
- * que saiu e não foi lançado.
- *
- * A comparação usa o saldo do app NA DATA da conferência, não o de hoje.
- * Comparar com hoje faria toda compra feita depois virar "diferença", e o
- * aviso passaria a mentir um dia depois de cada conferência.
- */
-export function estadoDaConferencia(estado, contaId, hoje) {
-  const conta = estado.contas.find((c) => c.id === contaId);
-  if (!conta) return null;
-
-  const minhas = (estado.conferencias || [])
-    .filter((c) => c.contaId === contaId)
-    .sort((a, b) => (a.data < b.data ? 1 : -1));
-  const ultima = minhas[0] || null;
-
-  if (!ultima) {
-    return { conta, ultima: null, diferenca: null, diasSemConferir: null, pedindo: true };
-  }
-
-  const noApp = saldoDaConta(estado, contaId, ultima.data);
-  const dias = Math.max(0, Math.round(
-    (new Date(hoje) - new Date(ultima.data)) / 86400000));
-
-  return {
-    conta,
-    ultima,
-    noApp,
-    diferenca: noApp - ultima.saldoInformado,
-    diasSemConferir: dias,
-    pedindo: dias >= DIAS_ATE_COBRAR_CONFERENCIA,
-  };
-}
-
-/**
- * A conferência de todas as contas, com as que têm problema na frente.
- *
- * Cartão fica de fora: "quanto o banco diz que você tem" não é pergunta que
- * se faça a uma fatura, e o saldo de um cartão muda de significado conforme
- * o dia do ciclo.
- */
-export function conferencias(estado, hoje) {
-  return estado.contas
-    .filter((c) => tipoDaConta(c) !== 'cartao')
-    .map((c) => estadoDaConferencia(estado, c.id, hoje))
-    .filter(Boolean)
-    .sort((a, b) => Math.abs(b.diferenca || 0) - Math.abs(a.diferenca || 0));
-}
-
 /**
  * Quanto se gastou NUM cartão dentro do mês — a fatura, do jeito simples.
  *

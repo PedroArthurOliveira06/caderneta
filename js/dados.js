@@ -95,7 +95,6 @@ function estadoVazio() {
     categorias: CATEGORIAS_INICIAIS.map((c) => ({ id: id(), ...c })),
     lancamentos: [],
     recorrentes: [],
-    conferencias: [],
   };
 }
 
@@ -199,7 +198,6 @@ function migrar(dados) {
   pronto.lancamentos = (Array.isArray(dados.lancamentos) ? dados.lancamentos : [])
     .map((l) => (l && l.id ? l : { ...l, id: id() }));
   pronto.recorrentes = Array.isArray(dados.recorrentes) ? dados.recorrentes : [];
-  pronto.conferencias = Array.isArray(dados.conferencias) ? dados.conferencias : [];
   return pronto;
 }
 
@@ -362,42 +360,18 @@ export async function sincronizar() {
   // Coisa nova não pode ter poder de veto sobre o que já funcionava.
   const recorrentes = await servidor.listar('recorrentes', 'select=*&order=dia')
     .catch(() => []);
-  const conferencias = await servidor.listar('conferencias', 'select=*&order=data.desc')
-    .catch(() => []);
-
   const doServidor = mapear.estadoParaApp({
-    contas, categorias, lancamentos, recorrentes, conferencias,
+    contas, categorias, lancamentos, recorrentes,
   });
-
-  /* Conferência que só existe AQUI sobe, em vez de ser apagada.
-   *
-   * Sincronizar substitui o aparelho pelo servidor, e isso é o certo para
-   * quem já subiu um dia. Mas a tabela de conferências só nasceu em
-   * 23/11/2026, e as que ele fez antes disso foram recusadas pelo servidor
-   * que ainda não tinha onde guardá-las. Sem isto, a primeira sincronização
-   * depois de criar a tabela trocaria as dele pela lista vazia — ele teria
-   * rodado o SQL para PERDER o que tinha.
-   *
-   * Vale só para conferência porque ela é anotação de quem olhou o banco: o
-   * aparelho é a única fonte, e não há versão do servidor para competir. */
-  const idsNoServidor = new Set(doServidor.conferencias.map((c) => c.id));
-  const soAqui = (estado.conferencias || []).filter((c) => c.id && !idsNoServidor.has(c.id));
 
   estado = {
     ...estadoVazio(),
     ...doServidor,
-    conferencias: [...doServidor.conferencias, ...soAqui],
     // Conta nenhuma no servidor significa conta nova: o app leva a pessoa
     // para a tela de primeiro acesso.
     configurado: doServidor.contas.length > 0,
   };
 
-  if (soAqui.length) {
-    fila.push(...enviarConferencias(soAqui));
-    // Gravada ANTES de tentar escoar: fila só em memória se perde se o app
-    // fechar no meio, e aí a conferência sumiria do mesmo jeito.
-    gravarLocal(chaveFila, fila);
-  }
 
   gravarLocal(chaveDados, estado);
   ouvintes.forEach((ouvinte) => ouvinte(estado));
@@ -417,9 +391,6 @@ const enviarLancamentos = (lista) =>
 
 const enviarRecorrentes = (lista) =>
   [{ op: 'upsert', tabela: 'recorrentes', linhas: lista.map((r) => mapear.recorrenteParaBanco(r, usuarioId)) }];
-
-const enviarConferencias = (lista) =>
-  [{ op: 'upsert', tabela: 'conferencias', linhas: lista.map((c) => mapear.conferenciaParaBanco(c, usuarioId)) }];
 
 const apagar = (tabela, filtro) => [{ op: 'delete', tabela, filtro }];
 
@@ -788,37 +759,6 @@ export function removerRecorrente(recorrenteId) {
 /* ---------------------- conferir com o banco --------------------------- */
 
 /**
- * Guarda o que o BANCO dizia hoje, para o app poder comparar.
- *
- * Uma por conta por dia: conferir duas vezes no mesmo dia e guardar as
- * duas encheria a lista de linhas que dizem a mesma coisa. A segunda
- * corrige a primeira.
- *
- * NAO mexe em lancamento nenhum. Conferir e anotar o que o banco diz, nao
- * acertar o saldo na marra: se o app esta errado, o conserto e achar o
- * lancamento errado, e para isso a diferenca precisa continuar a vista.
- */
-export function salvarConferencia(contaId, data, saldoInformado) {
-  let salvo;
-  mutar((e) => {
-    const antiga = e.conferencias.find((c) => c.contaId === contaId && c.data === data);
-    if (antiga) {
-      antiga.saldoInformado = Math.round(saldoInformado);
-      salvo = antiga;
-    } else {
-      salvo = { id: id(), contaId, data, saldoInformado: Math.round(saldoInformado) };
-      e.conferencias.push(salvo);
-    }
-  }, () => (salvo ? enviarConferencias([salvo]) : []));
-  return salvo;
-}
-
-export function removerConferencia(conferenciaId) {
-  mutar((e) => { e.conferencias = e.conferencias.filter((c) => c.id !== conferenciaId); },
-    apagar('conferencias', 'id=eq.' + conferenciaId));
-}
-
-/**
  * Transforma os pendentes do mês em lançamentos de verdade.
  *
  * Recebe o que `calculos.recorrentesPendentes` devolveu — cada item já traz a
@@ -1031,7 +971,6 @@ export function importarJSON(texto) {
     e.categorias = pronto.categorias;
     e.lancamentos = pronto.lancamentos;
     e.recorrentes = pronto.recorrentes;
-    e.conferencias = pronto.conferencias;
   }, [
     // Restaurar é substituir: o que havia no servidor sai antes de o
     // arquivo entrar, senão sobrariam lançamentos antigos misturados.
@@ -1039,12 +978,10 @@ export function importarJSON(texto) {
     ...apagar('contas', `usuario=eq.${usuarioId}`),
     ...apagar('categorias', `usuario=eq.${usuarioId}`),
     ...apagar('recorrentes', `usuario=eq.${usuarioId}`),
-    ...apagar('conferencias', `usuario=eq.${usuarioId}`),
     ...enviarCategorias(pronto.categorias),
     ...enviarContas(pronto.contas),
     ...enviarLancamentos(pronto.lancamentos),
     ...enviarRecorrentes(pronto.recorrentes),
-    ...enviarConferencias(pronto.conferencias),
   ]);
   return { ok: true, total: estado.lancamentos.length };
 }
@@ -1056,7 +993,6 @@ export function apagarTudo() {
     ...apagar('contas', `usuario=eq.${usuarioId}`),
     ...apagar('categorias', `usuario=eq.${usuarioId}`),
     ...apagar('recorrentes', `usuario=eq.${usuarioId}`),
-    ...apagar('conferencias', `usuario=eq.${usuarioId}`),
   ]);
 }
 

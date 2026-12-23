@@ -82,7 +82,7 @@ testáveis sem navegador.
 
 ```bash
 npm run dev      # http://localhost:4173 (servidor próprio, sem dependências)
-npm test         # 191 testes, Node puro, sem instalar nada
+npm test         # 189 testes, Node puro, sem instalar nada
 npm run versao   # OBRIGATÓRIO antes de cada publicação (ver armadilhas)
 npm run icones   # regera icons/
 ```
@@ -174,7 +174,7 @@ No ar: **https://pedroarthuroliveira06.github.io/caderneta/**
 - Bancos: Banco do Brasil (amarelo), Nubank (roxo), Itaú (laranja),
   Cartão BB (azul), Caixinha do Nubank (roxo claro)
 
-**Pronto:** conferir com o banco, aviso de lançamento repetido, patrimônio
+**Pronto:** aviso de lançamento repetido, patrimônio
 mês a mês, categoria comparada com o MÊS ANTERIOR, histórico de uma
 categoria, de onde veio o dinheiro, cartão de crédito, parcelamento,
 caixinha, lançar escrevendo,
@@ -185,7 +185,7 @@ busca em todo o histórico, gastos que se repetem todo mês, classificador em
 lote, categoria aprendida pelo nome, aviso de categoria que subiu em relação
 ao mês passado, cor por categoria.
 
-A cada envio o GitHub roda sozinho os 191 testes e confere se a versão foi
+A cada envio o GitHub roda sozinho os 189 testes e confere se a versão foi
 carimbada — inclusive se o commit mexeu no app sem carimbar, que é o erro
 que os três arquivos de versão concordando entre si NÃO pegam.
 
@@ -204,19 +204,35 @@ do mês, e em 21/09/2026 ele disse que não quer.
 
 **Pendências com ele:** (nenhuma aberta)
 
-**Ele NÃO quer conferir pelo extrato do banco. Não reconstruir.** Em
-15/12/2026 ele perguntou sobre integração com banco, mandou fazer a leitura
-de OFX, e ao ver pronto disse: "vou fazer manual mesmo, não quero pelo
-extrato do banco". Foi removido no mesmo dia. **O código está no commit
-`f6a9744`** — `js/ofx.js`, `calc.conferirComOExtrato`,
-`telas.desenharConferenciaDeExtrato` e 28 testes, tudo funcionando e
-verificado em tela. Se um dia ele voltar ao assunto, é `git show f6a9744`,
-não escrever de novo.
+**CONFERIR COM O BANCO NÃO EXISTE MAIS. Não reconstruir, em nenhuma das
+duas formas.** Ele recusou as duas, com duas semanas de diferença:
 
-A lição é minha, não dele: eu construí a coisa inteira antes de ele ver
-qualquer parte. Para uma funcionalidade que MUDA O JEITO DE USAR — e não
-só conserta o que já existe —, mostrar a tela antes de ligá-la por baixo
-teria custado uma hora em vez de uma tarde.
+- **15/12/2026 — pelo extrato (OFX).** Ele perguntou sobre integração com
+  banco, mandou fazer, e ao ver pronto disse: "vou fazer manual mesmo, não
+  quero pelo extrato do banco". Código em `git show f6a9744`: `js/ofx.js`,
+  `calc.conferirComOExtrato`, `telas.desenharConferenciaDeExtrato` e 28
+  testes, tudo funcionando e verificado em tela.
+- **22/12/2026 — à mão também.** "Preciso que retire da ferramenta as
+  conferências com os extratos. Não farei isso." Saiu inteiro: a seção de
+  Configurações, o diálogo, `estadoDaConferencia`, `conferencias`,
+  `salvarConferencia`, `removerConferencia`, o par em `mapear.js`, a
+  sincronização e a linha "nunca conferido com o banco" embaixo de cada
+  saldo. Código em `git show` deste commit.
+
+**Os dados dele continuam no Supabase, intactos.** A tabela `conferencias`
+e as linhas que ele fez não foram tocadas: se o app não cuida mais delas,
+ele também não as apaga — nem em restaurar backup, nem em apagar tudo. Se
+um dia ele pedir para sumirem, é um `delete` e ele roda.
+
+Eu o cutuquei DUAS vezes para registrar uma conferência depois que o saldo
+fechou, nos dias 15 e 22. Na segunda ele mandou tirar a funcionalidade. Um
+lembrete repetido sobre algo que ele não fez não é insistência útil — é a
+mesma teimosia de explicar três vezes em vez de dar o número.
+
+E a lição de método: nas duas vezes eu construí a coisa inteira antes de
+ele ver qualquer parte. Para uma funcionalidade que MUDA O JEITO DE USAR —
+e não só conserta o que já existe —, mostrar a tela antes de ligá-la por
+baixo teria custado uma hora em vez de uma tarde.
 
 **Integração com banco: a pesquisa de 15/12/2026 continua valendo.** Ele
 perguntou se dá para o app falar com os bancos (BB, Nubank, Itaú). Dá, e
@@ -236,8 +252,10 @@ sai de graça para o caso dele, mas ele não quis esse caminho:
   A pausa do Supabase em 23/11 mostrou o que uma dependência externa cobra.
 
 A escolha era o OFX primeiro, por não depender de serviço nenhum. Ele
-recusou os dois: conferir com o banco segue sendo digitar o saldo à mão,
-que é o que ele já fazia e o que ele quer.
+recusou os dois — e depois recusou também conferir à mão. **Conferir com o
+banco não é coisa que ele vá fazer, de jeito nenhum.** O app confia no que
+ele lança, e o que protege o saldo agora é o aviso de lançamento repetido
+(regra 12), que trabalha sozinho e não pede nada dele.
 
 - `db/RODAR-NO-SUPABASE-gastos-que-se-repetem.sql` — rodado em 21/09/2026,
   e a Apple e o Spotify sobreviveram (conferido no backup dele). Resolvido.
@@ -247,14 +265,15 @@ que é o que ele já fazia e o que ele quer.
 - `db/RODAR-NO-SUPABASE-conferir-com-o-banco.sql` — rodado em 23/11/2026.
   **Todas as migrações do `db/` estão aplicadas de novo.**
 
-**Criar a tabela tarde cria um problema de mão dupla.** Quando a tabela de
-conferências nasceu, as conferências que ele já tinha feito existiam só no
-aparelho — o servidor as havia recusado por não ter onde guardá-las. Como
-`sincronizar` substitui o aparelho pelo servidor, a primeira sincronização
-depois do SQL as apagaria: ele teria rodado a migração para PERDER o que
-tinha. Agora `sincronizar` olha o que só existe aqui e põe na fila de
-envio em vez de descartar. Vale para conferência porque ali o aparelho é a
-única fonte; para lançamento, o servidor manda.
+**Criar a tabela tarde cria um problema de mão dupla.** A regra vale para
+a PRÓXIMA tabela; o código que a implementava saiu junto com a conferência
+em 22/12/2026. Quando a tabela de conferências nasceu, as que ele já tinha
+feito existiam só no aparelho — o servidor as havia recusado por não ter
+onde guardá-las. Como `sincronizar` substitui o aparelho pelo servidor, a
+primeira sincronização depois do SQL as apagaria: ele teria rodado a
+migração para PERDER o que tinha. O conserto foi `sincronizar` olhar o que
+só existe aqui e pôr na fila de envio em vez de descartar. **Ao criar
+qualquer tabela nova para dado que já exista no aparelho, refazer isso.**
 
 **Extrato do BB importado em 21/09/2026.** Sete meses de CSV viraram 159
 lançamentos, e o saldo fechou igual ao do banco. Duas coisas que custaram
@@ -390,12 +409,12 @@ pergunta não aparece na primeira conta da vida (não há de onde vir), nem no
 cartão (ali o número é dívida), nem ao editar (o saldo inicial já foi
 decidido um dia).
 
-Em 22/09/2026 isso virou funcionalidade: `conferencias` guarda o que o
-BANCO dizia num dia, e `estadoDaConferencia` compara com o saldo do app
-**naquela data** — nunca com o de hoje, senão toda compra feita depois da
-conferência viraria diferença e o aviso mentiria no dia seguinte. O aviso
-mora na própria linha do saldo, não numa faixa no topo: alerta longe do
-número que ele acusa faz procurar.
+Em 22/09/2026 isso virou funcionalidade — **e saiu em 22/12/2026, porque
+ele não vai conferir** (ver acima). Fica a ideia, caso algo parecido volte:
+comparar com o saldo do app **na data da anotação**, nunca com o de hoje,
+senão toda compra feita depois viraria diferença e o aviso mentiria no dia
+seguinte. E alerta mora na própria linha do número que ele acusa, não numa
+faixa no topo: longe dele, faz procurar.
 
 O que sobra depois disso costuma ser **rendimento**, que nenhum extrato
 lança como linha: o saldo só cresce sozinho. Nas quatro contas a sobra era

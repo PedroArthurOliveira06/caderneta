@@ -36,25 +36,6 @@ export function pintarSaldos(estado, contexto) {
   // tem "largura" de dinheiro guardado, e somá-lo distorceria as fatias.
   const somaPositiva = linhas.reduce((s, l) => s + Math.max(l.saldo, 0), 0);
 
-  // O aviso de 'não confere' mora na própria linha do saldo, e não numa
-  // faixa no topo: a tela tem de começar mostrando extrato, e um alerta
-  // longe do número que ele acusa faz procurar.
-  const conferidas = calc.conferencias(estado, fmt.hojeISO());
-
-  const naoConfere = new Map(conferidas
-    .filter((c) => c.ultima && c.diferenca !== 0)
-    .map((c) => [c.conta.id, c.diferenca]));
-
-  /* Há quanto tempo ninguém olha esta conta.
-   *
-   * `calculos` já respondia isso desde 22/09/2026 e NINGUÉM perguntava — o
-   * app sabia e calava. Os quatro casos de dinheiro contado duas vezes
-   * ficaram meses invisíveis porque conferir dependia de ele lembrar, e
-   * lembrar é o que ninguém faz. Aqui o app lembra por ele. */
-  const cobrando = new Map(conferidas
-    .filter((c) => c.pedindo)
-    .map((c) => [c.conta.id, c.ultima ? c.diasSemConferir : 'nunca']));
-
   const hoje = fmt.hojeISO();
   const ehMesCorrente = fmt.chaveMes(hoje) === `${ano}-${String(mes).padStart(2, '0')}`;
 
@@ -108,8 +89,6 @@ export function pintarSaldos(estado, contexto) {
         l,
         aoTocarConta,
         saldoAntes: antes.get(l.conta.id),
-        diferenca: naoConfere.get(l.conta.id),
-        cobrandoConferencia: cobrando.get(l.conta.id),
         fatia: somaPositiva > 0 ? Math.max(l.saldo, 0) / somaPositiva : 0,
       })),
 
@@ -129,8 +108,6 @@ export function pintarSaldos(estado, contexto) {
       ...reservas.linhas.map((l) => linhaDeSaldo({
         l,
         aoTocarConta,
-        diferenca: naoConfere.get(l.conta.id),
-        cobrandoConferencia: cobrando.get(l.conta.id),
       })),
       ...cartoes.linhas.map((l) => linhaDeSaldo({
         l,
@@ -192,33 +169,14 @@ function numeroGrande(centavos, negativo) {
  *
  * A ordem abaixo é a da importância, e ela é a regra:
  *
- *   1. não confere  — o número está errado, e isso supera tudo
- *   2. faz tempo    — o número PODE estar errado e ninguém olhou
- *   3. legenda      — o que a conta é (o vencimento do cartão)
- *   4. começou com  — de onde o número de hoje veio
+ *   1. legenda      — o que a conta é (o vencimento do cartão)
+ *   2. começou com  — de onde o número de hoje veio
  *
- * Era uma cadeia de ternários de três níveis e eu ia acrescentar o quarto.
- * Como função, a prioridade se lê de cima para baixo em vez de se adivinhar
- * pela indentação.
+ * Já teve dois níveis acima destes, vindos da conferência com o banco. Ele
+ * tirou a conferência em 22/12/2026 — não vai fazer —, e a prioridade que
+ * sobrou continua se lendo de cima para baixo.
  */
-function subtituloDoSaldo({ marca, saldoAntes, diferenca, legenda, cobrandoConferencia, mexeu }) {
-  if (diferenca) {
-    return el('span', {
-      class: 'saldo-conta__antes saldo-conta__antes--alerta',
-      texto: `não confere: ${fmt.moeda(Math.abs(diferenca))} `
-        + `${diferenca > 0 ? 'a mais' : 'a menos'} que o banco`,
-    });
-  }
-
-  if (cobrandoConferencia) {
-    return el('span', {
-      class: 'saldo-conta__antes saldo-conta__antes--cobrando',
-      texto: cobrandoConferencia === 'nunca'
-        ? 'nunca conferido com o banco'
-        : `faz ${cobrandoConferencia} dias que você não confere`,
-    });
-  }
-
+function subtituloDoSaldo({ marca, saldoAntes, legenda, mexeu }) {
   if (legenda) return el('span', { class: 'saldo-conta__antes', texto: legenda });
 
   // Só quando mudou. Repetir o mesmo número duas vezes na mesma linha não
@@ -233,7 +191,7 @@ function subtituloDoSaldo({ marca, saldoAntes, diferenca, legenda, cobrandoConfe
   return null;
 }
 
-function linhaDeSaldo({ l, marca, aoTocarConta, saldoAntes, diferenca, legenda, fatia, cobrandoConferencia }) {
+function linhaDeSaldo({ l, marca, aoTocarConta, saldoAntes, legenda, fatia }) {
   const deve = marca === 'fatura' && l.saldo < 0;
   const valor = deve ? -l.saldo : l.saldo;
   const mexeu = typeof saldoAntes === 'number' && saldoAntes !== l.saldo;
@@ -246,7 +204,7 @@ function linhaDeSaldo({ l, marca, aoTocarConta, saldoAntes, diferenca, legenda, 
     el('span', { class: 'saldo-conta__spine', estilo: { background: hexDaConta(l.conta) } }),
     el('span', { class: 'saldo-conta__corpo' }, [
       el('span', { class: 'saldo-conta__nome', texto: l.conta.nome }),
-      subtituloDoSaldo({ marca, saldoAntes, diferenca, legenda, cobrandoConferencia, mexeu }),
+      subtituloDoSaldo({ marca, saldoAntes, legenda, mexeu }),
     ]),
     marca
       ? el('span', { class: 'saldo-conta__marca', texto: deve ? 'fatura' : marca })
@@ -1009,7 +967,6 @@ export function pintarAjustes(estado, contexto) {
         el('span', { class: 'linha-ajuste__acao', texto: 'Editar' }),
       ])));
 
-  pintarConferenciasNosAjustes(estado, contexto);
   pintarRecorrentesNosAjustes(estado, contexto);
 
   // Alfabética, e só. Já esteve agrupada por tipo — gastos, depois as dos
@@ -1066,45 +1023,6 @@ function pintarRecorrentesNosAjustes(estado, contexto) {
           class: `linha-ajuste__acao${r.tipo === 'entrada' ? ' linha-ajuste__acao--entrada' : ''}`,
           texto: (r.tipo === 'entrada' ? '+' : '−') + ' ' + fmt.moeda(r.valor),
         }),
-      ]);
-    }));
-}
-
-/**
- * A lista de 'conferir com o banco': uma linha por conta, dizendo se bate.
- *
- * O texto da linha é a resposta inteira, sem precisar abrir nada: ou 'confere',
- * ou quanto está sobrando ou faltando. Um app que só diz 'conferido em 22/09'
- * obriga a pessoa a fazer a subtração de cabeça, que é justamente o trabalho
- * que ele deveria poupar.
- */
-function pintarConferenciasNosAjustes(estado, contexto) {
-  const { hoje, aoConferir } = contexto;
-
-  trocar(document.getElementById('ajustes-conferencias'),
-    calc.conferencias(estado, hoje).map((c) => {
-      const bate = c.ultima && c.diferenca === 0;
-      const meta = !c.ultima
-        ? 'nunca conferido'
-        : bate
-          ? `confere — conferido ${fmt.dataCurta(c.ultima.data)}`
-          : `o app tem ${fmt.moeda(Math.abs(c.diferenca))} `
-            + `${c.diferenca > 0 ? 'a mais' : 'a menos'} que o banco`;
-
-      return el('button', {
-        class: 'linha-ajuste',
-        type: 'button',
-        onclick: () => aoConferir(c.conta.id),
-      }, [
-        el('span', { class: 'linha-ajuste__spine', estilo: { background: hexDaConta(c.conta) } }),
-        el('span', { class: 'linha-ajuste__corpo' }, [
-          el('span', { class: 'linha-ajuste__nome', texto: c.conta.nome }),
-          el('span', {
-            class: `linha-ajuste__meta${!bate && c.ultima ? ' linha-ajuste__meta--alerta' : ''}`,
-            texto: meta,
-          }),
-        ]),
-        el('span', { class: 'linha-ajuste__acao', texto: c.ultima ? 'Conferir' : 'Conferir' }),
       ]);
     }));
 }

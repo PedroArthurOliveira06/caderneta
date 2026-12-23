@@ -915,56 +915,6 @@ test('lançamento repetido é achado; o par de uma transferência não é', () =
   }).map((l) => l.id), ['y']);
 });
 
-test('conferência compara com o saldo do DIA em que foi feita', () => {
-  const e = {
-    contas: [{ id: 'a', nome: 'Banco', tipo: 'conta', saldoInicial: 0, ordem: 0 }],
-    categorias: [],
-    lancamentos: [
-      { id: '1', data: '2026-09-10', tipo: 'entrada', valor: 10000, contaId: 'a' },
-      { id: '2', data: '2026-09-20', tipo: 'saida', valor: 3000, contaId: 'a' },
-    ],
-    conferencias: [{ id: 'c1', contaId: 'a', data: '2026-09-15', saldoInformado: 10000 }],
-  };
-  const r = calc.estadoDaConferencia(e, 'a', '2026-09-22');
-
-  // Em 15/09 o app tinha 100 e o banco dizia 100: confere. A compra do dia 20
-  // veio depois e não pode virar diferença.
-  assert.equal(r.noApp, 10000);
-  assert.equal(r.diferenca, 0);
-  assert.equal(r.diasSemConferir, 7);
-});
-
-test('dinheiro contado duas vezes aparece como diferença positiva', () => {
-  const e = {
-    contas: [{ id: 'a', nome: 'Caixinha', tipo: 'reserva', saldoInicial: 138463, ordem: 0 }],
-    categorias: [],
-    lancamentos: [
-      { id: '1', data: '2026-09-16', tipo: 'entrada', valor: 138300, contaId: 'a' },
-    ],
-    conferencias: [{ id: 'c1', contaId: 'a', data: '2026-09-22', saldoInformado: 138625 }],
-  };
-  const r = calc.estadoDaConferencia(e, 'a', '2026-09-22');
-
-  // O caso real da caixinha: app 2.767,63 contra 1.386,25 do banco. App a
-  // MAIS, que é a assinatura de dinheiro contado duas vezes.
-  assert.equal(r.noApp, 276763);
-  assert.equal(r.diferenca, 138138);
-  assert.ok(r.diferenca > 0);
-});
-
-test('conta nunca conferida pede conferência, e cartão fica de fora', () => {
-  const e = {
-    contas: [
-      { id: 'a', nome: 'Banco', tipo: 'conta', saldoInicial: 0, ordem: 0 },
-      { id: 'cc', nome: 'Cartão', tipo: 'cartao', saldoInicial: 0, ordem: 1 },
-    ],
-    categorias: [], lancamentos: [], conferencias: [],
-  };
-  const lista = calc.conferencias(e, '2026-09-22');
-  assert.deepEqual(lista.map((l) => l.conta.id), ['a']);
-  assert.equal(lista[0].pedindo, true);
-  assert.equal(lista[0].ultima, null);
-});
 
 test('a fatura do mês é a soma do que se gastou no cartão naquele mês', () => {
   const e = {
