@@ -575,7 +575,57 @@ export function removerCategoria(categoriaId) {
  * valor: centavos, sempre positivo (o sinal quem dá é o tipo)
  * transferência usa contaId (de onde sai) + contaDestinoId (onde entra)
  */
+/* --------------------- a categoria da caixinha -------------------------- */
+
+/* Guardar dinheiro é sempre a mesma coisa, e por isso não é pergunta. */
+const NOME_DA_CAIXINHA = 'Investimentos';
+
+/**
+ * A categoria dos movimentos de caixinha.
+ *
+ * Em 28/12/2026 ele pediu: "preciso colocar uma categoria mas sempre será
+ * investimentos. Quero que retire a opção de categoria se eu clicar para
+ * alguma caixinha". Campo que só tem uma resposta certa não é escolha, é
+ * trabalho — e o diálogo passou a esconder o campo.
+ *
+ * Esconder sem preencher seria pior que perguntar: o lançamento cairia na
+ * fila dos "sem categoria" e o app passaria a cobrar por algo que ele mesmo
+ * tirou da tela. Então quem preenche é aqui.
+ *
+ * Procura por 'investiment' em vez do nome exato: "Investimento",
+ * "Investimentos" e "Investimentos / Caixinha" são a dele.
+ */
+function acharCategoriaDeCaixinha() {
+  return estado.categorias.find((c) => simplificar(c.nome).includes('investiment')) || null;
+}
+
+/**
+ * O id da categoria a usar, criando ou alargando o que faltar.
+ *
+ * Alargar para 'ambos' em vez de criar uma segunda: ele pode ter criado a
+ * dele só como gasto, e depois pôr dinheiro NA caixinha é entrada. Duas
+ * categorias com o mesmo nome, uma de cada lado, seriam a mesma coisa
+ * aparecendo duas vezes no Resumo.
+ */
+function garantirCategoriaDeCaixinha(tipo) {
+  const achada = acharCategoriaDeCaixinha();
+  if (!achada) return salvarCategoria({ nome: NOME_DA_CAIXINHA, tipo: 'ambos' }).id;
+
+  const dela = achada.tipo || 'saida';
+  if (dela !== tipo && dela !== 'ambos') {
+    return salvarCategoria({ ...achada, tipo: 'ambos' }).id;
+  }
+  return achada.id;
+}
+
 export function salvarLancamento(dados) {
+  // A caixinha não pergunta categoria, então também não pode ficar sem uma.
+  // Vale também ao EDITAR: categoria que ele não vê e não pode trocar não
+  // deveria poder discordar da regra.
+  if (dados.tipo !== 'transferencia' && ehReserva(conta(dados.contaId))) {
+    dados = { ...dados, categoriaId: garantirCategoriaDeCaixinha(dados.tipo) };
+  }
+
   let salvo;
   mutar((e) => {
     if (dados.id) {
@@ -600,6 +650,7 @@ export function salvarLancamento(dados) {
       e.lancamentos.push(salvo);
     }
   }, () => enviarLancamentos([salvo]));
+  return salvo;   // como salvarConta e salvarCategoria: quem chama precisa dele
 }
 
 /**

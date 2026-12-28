@@ -572,3 +572,107 @@ test('backup antigo, com conferências dentro, restaura sem tropeçar', () => {
   // E não deixa o campo morto para trás no estado.
   assert.equal(dados.obter().conferencias, undefined);
 });
+
+/* ===================== a categoria da caixinha ========================== */
+
+/* Ele pediu em 28/12/2026 que a caixinha não pergunte categoria: guardar
+   dinheiro é sempre a mesma coisa. O campo sumiu do diálogo, então quem
+   preenche é `salvarLancamento` — senão o lançamento cairia na fila dos sem
+   categoria por causa de um campo que o próprio app escondeu. */
+
+test('lançamento em caixinha ganha a categoria de investimentos sozinho', () => {
+  comecarDoZero();
+  const caixinha = dados.salvarConta({ nome: 'Caixinha', tipo: 'reserva', saldoInicial: 0 });
+
+  const posto = dados.salvarLancamento({
+    tipo: 'entrada', valor: 50000, data: '2026-12-20',
+    contaId: caixinha.id, categoriaId: null, descricao: 'guardei',
+  });
+
+  const categoria = dados.obter().categorias.find((c) => c.id === posto.categoriaId);
+  assert.ok(categoria, 'ficou sem categoria');
+  assert.match(categoria.nome, /[Ii]nvestiment/);
+});
+
+test('se ele já tem a categoria, o app usa a dele — não cria outra', () => {
+  comecarDoZero();
+  const caixinha = dados.salvarConta({ nome: 'Caixinha', tipo: 'reserva', saldoInicial: 0 });
+  const dele = dados.salvarCategoria({ nome: 'Investimentos', tipo: 'ambos' });
+
+  const posto = dados.salvarLancamento({
+    tipo: 'entrada', valor: 50000, data: '2026-12-20', contaId: caixinha.id,
+  });
+
+  assert.equal(posto.categoriaId, dele.id);
+  assert.equal(dados.obter().categorias.filter((c) => /[Ii]nvestiment/.test(c.nome)).length, 1);
+});
+
+test('categoria só de gasto é alargada, não duplicada', () => {
+  // Pôr dinheiro NA caixinha é entrada. Se a dele nasceu só como gasto,
+  // criar uma segunda com o mesmo nome faria a mesma coisa aparecer duas
+  // vezes no Resumo, uma de cada lado.
+  comecarDoZero();
+  const caixinha = dados.salvarConta({ nome: 'Caixinha', tipo: 'reserva', saldoInicial: 0 });
+  const dele = dados.salvarCategoria({ nome: 'Investimentos', tipo: 'saida' });
+
+  const posto = dados.salvarLancamento({
+    tipo: 'entrada', valor: 50000, data: '2026-12-20', contaId: caixinha.id,
+  });
+
+  assert.equal(posto.categoriaId, dele.id);
+  assert.equal(dados.obter().categorias.find((c) => c.id === dele.id).tipo, 'ambos');
+  assert.equal(dados.obter().categorias.filter((c) => /[Ii]nvestiment/.test(c.nome)).length, 1);
+});
+
+test('banco e cartão seguem perguntando — a regra é só da caixinha', () => {
+  comecarDoZero();
+  const bb = acharConta('Banco do Brasil');
+
+  const gasto = dados.salvarLancamento({
+    tipo: 'saida', valor: 4500, data: '2026-12-20',
+    contaId: bb.id, categoriaId: null, descricao: 'mercado',
+  });
+
+  assert.equal(gasto.categoriaId, null);
+  assert.equal(dados.obter().categorias.filter((c) => /[Ii]nvestiment/.test(c.nome)).length, 0);
+});
+
+test('transferência para a caixinha continua sem categoria nenhuma', () => {
+  // Transferência não é gasto (regra 3): o dinheiro só mudou de lugar.
+  comecarDoZero();
+  const caixinha = dados.salvarConta({ nome: 'Caixinha', tipo: 'reserva', saldoInicial: 0 });
+  const bb = acharConta('Banco do Brasil');
+
+  // A regra olha a conta de ORIGEM, então quem precisa ser testado é a
+  // transferência que SAI da caixinha: é ela que passaria pelo guarda.
+  const tirado = dados.salvarLancamento({
+    tipo: 'transferencia', valor: 50000, data: '2026-12-20',
+    contaId: caixinha.id, contaDestinoId: bb.id, categoriaId: null,
+  });
+  assert.equal(tirado.categoriaId, null);
+
+  const posto = dados.salvarLancamento({
+    tipo: 'transferencia', valor: 50000, data: '2026-12-21',
+    contaId: bb.id, contaDestinoId: caixinha.id, categoriaId: null,
+  });
+  assert.equal(posto.categoriaId, null);
+
+  // E nenhuma categoria foi inventada por causa delas.
+  assert.equal(dados.obter().categorias.filter((c) => /[Ii]nvestiment/.test(c.nome)).length, 0);
+});
+
+test('editar um lançamento de caixinha não o deixa escapar da regra', () => {
+  comecarDoZero();
+  const caixinha = dados.salvarConta({ nome: 'Caixinha', tipo: 'reserva', saldoInicial: 0 });
+  const outra = dados.salvarCategoria({ nome: 'Lazer', tipo: 'saida' });
+
+  const posto = dados.salvarLancamento({
+    tipo: 'entrada', valor: 50000, data: '2026-12-20', contaId: caixinha.id,
+  });
+
+  // Categoria que ele não vê e não pode trocar não deveria discordar da regra.
+  const editado = dados.salvarLancamento({ ...posto, categoriaId: outra.id, valor: 60000 });
+
+  assert.notEqual(editado.categoriaId, outra.id);
+  assert.equal(editado.valor, 60000);
+});

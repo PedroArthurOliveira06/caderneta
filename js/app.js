@@ -650,7 +650,12 @@ function ligarDialogoLancamento() {
       pintarNatureza();
     });
   });
-  $('lancamento-conta').addEventListener('change', mostrarNaturezaSePrecisar);
+  $('lancamento-conta').addEventListener('change', () => {
+    mostrarNaturezaSePrecisar();
+    // Trocar de banco pode esconder ou revelar o campo de categoria: a
+    // caixinha não pergunta, os outros perguntam.
+    mostrarCategoriaSePrecisar();
+  });
 
   // Ao sair do campo do nome, e não a cada letra: no meio de "Mercado" a
   // palavra ainda é "Merc", e uma categoria piscando enquanto se digita
@@ -786,7 +791,6 @@ function aplicarTipo(dialogo) {
 
   const transferencia = tipoEmEdicao === 'transferencia';
   $('campo-destino').hidden = !transferencia;
-  $('campo-categoria').hidden = transferencia;
   $('rotulo-conta').textContent = transferencia ? 'De onde sai' : 'Banco ou cartão';
 
   // Parcelar só faz sentido em gasto, e só ao criar: editar uma parcela mexe
@@ -797,6 +801,7 @@ function aplicarTipo(dialogo) {
   else mostrarContaDasParcelas();
 
   mostrarNaturezaSePrecisar();
+  mostrarCategoriaSePrecisar();
 
   // Transferir de um banco para ele mesmo não existe, e o app recusaria na
   // hora de salvar. Então já abre apontando para outro banco.
@@ -868,6 +873,22 @@ function mostrarNaturezaSePrecisar() {
   const noCartao = tipoEmEdicao === 'saida' && dados.ehCartao(conta);
   $('campo-natureza').hidden = !noCartao;
   if (noCartao) pintarNatureza();
+}
+
+/**
+ * Duas contas não têm o que classificar, e por motivos diferentes.
+ *
+ * Transferência não é gasto (regra 3): o dinheiro só mudou de lugar, e
+ * perguntar "em quê você gastou" sobre ela não faz sentido.
+ *
+ * Caixinha é o pedido dele de 28/12/2026 — guardar dinheiro é sempre a
+ * mesma coisa, e o campo só tinha uma resposta certa. Quem preenche agora
+ * é `dados.salvarLancamento`, para o lançamento não cair na fila dos sem
+ * categoria por causa de um campo que o app mesmo escondeu.
+ */
+function mostrarCategoriaSePrecisar() {
+  const naCaixinha = dados.ehReserva(dados.conta($('lancamento-conta').value));
+  $('campo-categoria').hidden = tipoEmEdicao === 'transferencia' || naCaixinha;
 }
 
 function pintarNatureza() {

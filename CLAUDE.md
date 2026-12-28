@@ -66,6 +66,16 @@ Ver [README.md](README.md) para uso e publicação.
    mesmo dinheiro — e passavam sem pergunta por serem tipos diferentes. É o
    mesmo erro do pareamento de extrato por valor absoluto: o que importa é
    o sinal do efeito, não o rótulo.
+13. **Campo com uma resposta só não é escolha, é trabalho — e quem esconde
+   um campo fica devendo o valor dele.** 28/12/2026: "preciso colocar uma
+   categoria mas sempre será investimentos. Quero que retire a opção de
+   categoria se eu clicar para alguma caixinha". Esconder sem preencher
+   seria pior que perguntar: o lançamento cairia na fila dos sem categoria
+   e o app passaria a cobrar por um campo que ele mesmo tirou da tela.
+   Então quem preenche é `dados.salvarLancamento`, no caminho por onde
+   passam os dois jeitos de lançar — o diálogo e o escrever rápido.
+   Esconder na tela e preencher no diálogo teria deixado o buraco aberto
+   no outro caminho.
 
 ## Dependência em mão única
 
@@ -82,7 +92,7 @@ testáveis sem navegador.
 
 ```bash
 npm run dev      # http://localhost:4173 (servidor próprio, sem dependências)
-npm test         # 189 testes, Node puro, sem instalar nada
+npm test         # 195 testes, Node puro, sem instalar nada
 npm run versao   # OBRIGATÓRIO antes de cada publicação (ver armadilhas)
 npm run icones   # regera icons/
 ```
@@ -185,7 +195,7 @@ busca em todo o histórico, gastos que se repetem todo mês, classificador em
 lote, categoria aprendida pelo nome, aviso de categoria que subiu em relação
 ao mês passado, cor por categoria.
 
-A cada envio o GitHub roda sozinho os 189 testes e confere se a versão foi
+A cada envio o GitHub roda sozinho os 195 testes e confere se a versão foi
 carimbada — inclusive se o commit mexeu no app sem carimbar, que é o erro
 que os três arquivos de versão concordando entre si NÃO pegam.
 
