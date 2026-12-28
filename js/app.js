@@ -650,12 +650,7 @@ function ligarDialogoLancamento() {
       pintarNatureza();
     });
   });
-  $('lancamento-conta').addEventListener('change', () => {
-    mostrarNaturezaSePrecisar();
-    // Trocar de banco pode esconder ou revelar o campo de categoria: a
-    // caixinha não pergunta, os outros perguntam.
-    mostrarCategoriaSePrecisar();
-  });
+  $('lancamento-conta').addEventListener('change', mostrarCamposDaConta);
 
   // Ao sair do campo do nome, e não a cada letra: no meio de "Mercado" a
   // palavra ainda é "Merc", e uma categoria piscando enquanto se digita
@@ -793,15 +788,7 @@ function aplicarTipo(dialogo) {
   $('campo-destino').hidden = !transferencia;
   $('rotulo-conta').textContent = transferencia ? 'De onde sai' : 'Banco ou cartão';
 
-  // Parcelar só faz sentido em gasto, e só ao criar: editar uma parcela mexe
-  // naquela parcela, não redivide a compra inteira.
-  const editando = Boolean($('lancamento-id').value);
-  $('campo-parcelas').hidden = tipoEmEdicao !== 'saida' || editando;
-  if ($('campo-parcelas').hidden) $('ajuda-parcelas').hidden = true;
-  else mostrarContaDasParcelas();
-
-  mostrarNaturezaSePrecisar();
-  mostrarCategoriaSePrecisar();
+  mostrarCamposDaConta();
 
   // Transferir de um banco para ele mesmo não existe, e o app recusaria na
   // hora de salvar. Então já abre apontando para outro banco.
@@ -866,6 +853,49 @@ function sugerirCategoria() {
   if (palpite && [...seletor.options].some((o) => o.value === palpite)) {
     seletor.value = palpite;
   }
+}
+
+/**
+ * Os campos que dependem do BANCO escolhido, não só do tipo do lançamento.
+ *
+ * Existem juntos porque têm o mesmo gatilho: mudam ao abrir o diálogo, ao
+ * trocar de tipo e ao trocar de banco sem fechar. Esquecer o terceiro é o
+ * jeito clássico de o campo ficar mostrando a resposta do banco anterior.
+ */
+function mostrarCamposDaConta() {
+  mostrarNaturezaSePrecisar();
+  mostrarCategoriaSePrecisar();
+  mostrarParcelasSePrecisar();
+}
+
+/**
+ * Parcelar é coisa de cartão de crédito.
+ *
+ * Em 28/12/2026 ele pediu para tirar parcelas de tudo menos do cartão: no
+ * banco e na caixinha o campo só ocupava espaço e dava o que errar. Olha o
+ * TIPO da conta, não o nome dela — o dia em que ele tiver um segundo
+ * cartão, parcelar vale lá também sem ninguém mexer aqui.
+ *
+ * E só ao criar: editar uma parcela mexe naquela parcela, não redivide a
+ * compra inteira.
+ */
+function mostrarParcelasSePrecisar() {
+  const conta = dados.conta($('lancamento-conta').value);
+  const editando = Boolean($('lancamento-id').value);
+  const cabe = tipoEmEdicao === 'saida' && dados.ehCartao(conta) && !editando;
+
+  $('campo-parcelas').hidden = !cabe;
+  if (cabe) {
+    mostrarContaDasParcelas();
+    return;
+  }
+
+  // Esconder não basta: na hora de salvar quem vale é o VALOR do campo, não
+  // o que está na tela. Sem zerar, escolher 3x no cartão e depois trocar
+  // para o banco parcelava em três uma compra do banco — o campo trocado
+  // para o valor errado da regra 11, agora invisível.
+  $('lancamento-parcelas').value = '1';
+  $('ajuda-parcelas').hidden = true;
 }
 
 function mostrarNaturezaSePrecisar() {

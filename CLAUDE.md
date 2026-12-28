@@ -77,6 +77,12 @@ Ver [README.md](README.md) para uso e publicação.
    Esconder na tela e preencher no diálogo teria deixado o buraco aberto
    no outro caminho.
 
+   O par disso, no mesmo dia: "tire parcelas de tudo menos do cartão bb".
+   Campo escondido NÃO está desligado — na hora de salvar quem vale é o
+   valor dele, não a tela. Escolher 3x no cartão e trocar para o banco
+   parcelava em três uma compra do banco, agora sem nada à vista. **Quem
+   esconde um campo zera o campo.**
+
 ## Dependência em mão única
 
 ```
