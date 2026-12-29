@@ -77,6 +77,12 @@
      No tema claro elas são puxadas para baixo (mais pigmento), no escuro
      para cima (mais luz). A cor continua sendo a mesma; muda o quanto dela
      sobrevive ao fundo. */
+  /* Quanto cada tema empurra uma cor ESCOLHIDA A DEDO (js/cores.js). No
+     claro, nada: sai a cor que ele escolheu. No escuro, o mesmo salto que
+     separa as duas listas abaixo — mais clara e um pouco menos saturada. */
+  --cor-subir: 0;
+  --cor-croma-fator: 1;
+
   --conta-amarelo: #d69a00;
   --conta-azul: #1d4ed8;
   --conta-laranja: #d94f04;
@@ -138,6 +144,9 @@
     --disponivel: #6ba3f0;
     --guardado: #c9aafb;
 
+    --cor-subir: 0.21;
+    --cor-croma-fator: 0.8;
+
     --conta-amarelo: #f5c542;
     --conta-azul: #6ba3f0;
     --conta-laranja: #ff8a3d;
@@ -177,6 +186,9 @@
 
   --selecionado-fundo: #e7eee9;
   --selecionado-texto: #101713;
+
+  --cor-subir: 0.21;
+  --cor-croma-fator: 0.8;
 
   --conta-amarelo: #f5c542;
   --conta-azul: #6ba3f0;
@@ -1871,3 +1883,32 @@ body.travado {
   .lancar span { display: inline; }
   .recado { bottom: 100px; }
 }
+
+/* A nona bolinha: o seletor do próprio aparelho, para qualquer cor.
+
+   O anel de arco-íris é o que diz "aqui não é uma cor, é todas" — por
+   dentro ela mostra a cor que está valendo agora. `appearance: none` é o
+   que deixa a bolinha ser redonda; sem isso o navegador desenha o seu
+   próprio quadrado por cima. */
+/* `.cores .cor--livre` e não `.cor--livre`: a regra geral dos formulários é
+   `.campo input { width: 100% }`, que ganha de `.cor` por ser mais
+   específica — o seletor nascia como uma barra atravessada no diálogo. */
+.cores .cor--livre {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: conic-gradient(
+    #e5484d, #e8a33d, #f5d90a, #99d52a, #30a46c,
+    #3db9cf, #0091ff, #6e56cf, #d6409f, #e5484d
+  );
+  cursor: pointer;
+}
+
+.cores .cor--livre::-webkit-color-swatch-wrapper { padding: 5px; }
+.cores .cor--livre::-webkit-color-swatch { border-radius: 999px; border: none; }
+.cores .cor--livre::-moz-color-swatch { border-radius: 999px; border: none; margin: 5px; }

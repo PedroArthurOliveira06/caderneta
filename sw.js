@@ -18,7 +18,7 @@
    lembrar, eu esqueci sete vezes seguidas.
    ========================================================================= */
 
-const VERSAO = 'caderneta-2026-12-29-0802';
+const VERSAO = 'caderneta-2026-12-29-1111';
 
 const ARQUIVOS = [
   './',
@@ -27,6 +27,7 @@ const ARQUIVOS = [
   './js/app.js',
   './js/calculos.js',
   './js/conta.js',
+  './js/cores.js',
   './js/configuracao.js',
   './js/dados.js',
   './js/formato.js',

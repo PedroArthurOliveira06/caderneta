@@ -13,6 +13,7 @@
 import * as servidor from './servidor.js';
 import * as mapear from './mapear.js';
 import { simplificar } from './formato.js';
+import { normalizarCor } from './cores.js';
 
 const CHAVE = 'caderneta.v1';
 const VERSAO = 1;
@@ -45,6 +46,12 @@ export const CORES_CONTA = [
 const APELIDOS = { ambar: 'amarelo', petroleo: 'turquesa' };
 
 export function corValida(id) {
+  // Desde 29/12/2026 a cor pode ser um código escolhido a dedo, e não só um
+  // dos oito nomes. Guardar o código cru é seguro porque quem pinta sabe
+  // traduzi-lo nos dois temas — ver `js/cores.js`.
+  const escolhida = normalizarCor(id);
+  if (escolhida) return escolhida;
+
   const traduzido = APELIDOS[id] || id;
   return CORES_CONTA.some((c) => c.id === traduzido) ? traduzido : 'azul';
 }

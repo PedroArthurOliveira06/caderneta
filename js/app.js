@@ -9,6 +9,7 @@
    ========================================================================= */
 
 import * as dados from './dados.js';
+import * as cores from './cores.js';
 import * as fmt from './formato.js';
 import * as telas from './telas.js';
 // Leitura direta do cálculo puro, como já se faz com formato.js: a fila de
@@ -1801,15 +1802,66 @@ function prepararJuntar(categoria) {
   ]);
 }
 
+/**
+ * As oito de sempre, mais uma nona que abre o seletor do próprio aparelho.
+ *
+ * Ele pediu em 29/12/2026 "o espelho graduado, para ter uma infinidade de
+ * cores". O seletor é o do sistema: no celular dele abre o espectro
+ * inteiro, e não custa nenhuma dependência nem linha de desenho.
+ */
 function pintarCoresDaCategoria() {
-  trocar($('cores-categoria'), dados.CORES_CONTA.map((cor) => el('button', {
-    type: 'button',
-    class: `cor${cor.id === corDaCategoriaEmEdicao ? ' cor--escolhida' : ''}`,
-    estilo: { background: hexDaCor(cor.id) },
-    'aria-label': cor.nome,
-    'aria-pressed': String(cor.id === corDaCategoriaEmEdicao),
-    onclick: () => { corDaCategoriaEmEdicao = cor.id; pintarCoresDaCategoria(); },
-  })));
+  trocar($('cores-categoria'), [
+    ...dados.CORES_CONTA.map((cor) => el('button', {
+      type: 'button',
+      class: 'cor',
+      estilo: { background: hexDaCor(cor.id) },
+      'aria-label': cor.nome,
+      onclick: () => { corDaCategoriaEmEdicao = cor.id; marcarCorEscolhida(); },
+    })),
+    el('input', {
+      type: 'color',
+      class: 'cor cor--livre',
+      value: hexDaCorEmEdicao(),
+      'aria-label': 'Escolher qualquer outra cor',
+      // `input` e não `change` para a bolinha acompanhar o dedo dele. E
+      // daqui NÃO se redesenha a lista: redesenhar troca o próprio <input>
+      // por um novo, e o seletor do sistema fecha no meio da escolha.
+      oninput: (ev) => {
+        corDaCategoriaEmEdicao = cores.normalizarCor(ev.target.value) || corDaCategoriaEmEdicao;
+        marcarCorEscolhida();
+      },
+    }),
+  ]);
+  marcarCorEscolhida();
+}
+
+/** Só a marca de escolhida, sem refazer os botões. */
+function marcarCorEscolhida() {
+  const aMao = cores.ehCodigoDeCor(corDaCategoriaEmEdicao);
+  [...$('cores-categoria').children].forEach((filho, i) => {
+    const esta = aMao
+      ? filho.classList.contains('cor--livre')
+      : Boolean(dados.CORES_CONTA[i]) && dados.CORES_CONTA[i].id === corDaCategoriaEmEdicao;
+    filho.classList.toggle('cor--escolhida', esta);
+    if (filho.tagName !== 'INPUT') filho.setAttribute('aria-pressed', String(esta));
+  });
+}
+
+/**
+ * Com que cor o seletor abre.
+ *
+ * Abre na que está valendo, inclusive quando ela é uma das oito: assim
+ * abrir o seletor e fechá-lo sem mexer não muda nada. Como as oito moram em
+ * variáveis do CSS — e mudam de código entre os temas —, o valor sai lido
+ * da tela, que é onde elas são de verdade.
+ */
+function hexDaCorEmEdicao() {
+  const aMao = cores.normalizarCor(corDaCategoriaEmEdicao);
+  if (aMao) return aMao;
+
+  const daLista = getComputedStyle(document.documentElement)
+    .getPropertyValue(`--conta-${dados.corValida(corDaCategoriaEmEdicao)}`);
+  return cores.normalizarCor(daLista) || '#1d4ed8';
 }
 
 /**

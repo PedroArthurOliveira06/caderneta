@@ -7,6 +7,7 @@
    ========================================================================= */
 
 import { corValida } from './dados.js';
+import { corDoApp } from './cores.js';
 
 /** el('div', {class: 'x', onclick: fn}, ['texto', outroNo]) */
 /* Desenho vetorial vive noutro dicionário de nomes que o resto do HTML, e o
@@ -51,7 +52,10 @@ const CORES = ['amarelo', 'azul', 'laranja', 'roxo', 'roxo-claro', 'turquesa', '
  * sozinha entre o tema claro e o escuro.
  */
 export function hexDaCor(corId) {
-  return `var(--conta-${corValida(corId)})`;
+  // Cor escolhida a dedo vira uma receita que cada tema ajusta; cor da
+  // lista continua sendo o nome de uma variável que o CSS já troca.
+  const receita = corDoApp(corId);
+  return receita || `var(--conta-${corValida(corId)})`;
 }
 
 export function hexDaConta(conta) {

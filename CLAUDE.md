@@ -51,7 +51,19 @@ Ver [README.md](README.md) para uso e publicação.
    esses dois, para um número vermelho não ter dois significados.
 9. **Cor de conta é variável do CSS, não código fixo** (`--conta-amarelo`).
    Cada uma tem versão clara e escura: amarelo claro some no branco, roxo
-   escuro some no preto.
+   escuro some no preto. Desde 29/12/2026 a cor de uma CATEGORIA também
+   pode ser escolhida a dedo, no seletor do aparelho — e aí não há nome nem
+   variável. Guardar o código cru desfaria a troca de tema: o roxo
+   escolhido de dia viraria mancha preta à noite. Então `js/cores.js` o
+   converte numa receita, `oklch(... var(--cor-subir) ... var(--cor-croma-fator))`,
+   e cada tema empurra o mesmo tanto que separa as duas listas feitas à
+   mão: +0,21 de clareza e ×0,8 de croma. **No tema claro sai exatamente a
+   cor que ele escolheu**; é só o escuro que levanta. O `clamp` de 0,35 a
+   0,88 é o guarda contra escolher branco no fundo branco.
+
+   OKLCH e não HSL porque a conta é "quanta luz esta cor tem para o olho":
+   em HSL um amarelo e um azul de mesma lightness se enxergam
+   diferentíssimos, e empurrar os dois para cima daria errado num deles.
 10. **Só `js/dados.js` fala com localStorage e com o servidor.** Toda escrita
    passa por `mutar()`.
 11. **O que é uma coisa só na vida dele cabe numa tela só.** Pagar a fatura
@@ -98,7 +110,7 @@ testáveis sem navegador.
 
 ```bash
 npm run dev      # http://localhost:4173 (servidor próprio, sem dependências)
-npm test         # 195 testes, Node puro, sem instalar nada
+npm test         # 203 testes, Node puro, sem instalar nada
 npm run versao   # OBRIGATÓRIO antes de cada publicação (ver armadilhas)
 npm run icones   # regera icons/
 ```
@@ -201,7 +213,7 @@ busca em todo o histórico, gastos que se repetem todo mês, classificador em
 lote, categoria aprendida pelo nome, aviso de categoria que subiu em relação
 ao mês passado, cor por categoria.
 
-A cada envio o GitHub roda sozinho os 195 testes e confere se a versão foi
+A cada envio o GitHub roda sozinho os 203 testes e confere se a versão foi
 carimbada — inclusive se o commit mexeu no app sem carimbar, que é o erro
 que os três arquivos de versão concordando entre si NÃO pegam.
 
