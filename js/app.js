@@ -1708,7 +1708,11 @@ function ligarDialogoCategoria() {
   $('confirmar-juntar').addEventListener('click', () => {
     const daqui = dados.categoria($('categoria-id').value);
     const paraLa = dados.categoria($('categoria-juntar').value);
-    if (!daqui || !paraLa) return;
+    if (!daqui) return;
+    if (!paraLa) {
+      recado('Escolha no menu para qual categoria vão os lançamentos.');
+      return;
+    }
 
     if (!confirm(
       `Mover os lançamentos de "${daqui.nome}" para "${paraLa.nome}" e apagar `
@@ -1784,7 +1788,17 @@ function prepararJuntar(categoria) {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
   $('campo-juntar').hidden = podeExcluir || !outras.length;
-  trocar($('categoria-juntar'), outras.map((c) => el('option', { value: c.id, texto: c.nome })));
+
+  // A lista começa SEM escolha. Antes ela abria parada na primeira em ordem
+  // alfabética, que parecia escolhida sem ninguém ter escolhido: ele abriu
+  // o diálogo só para renomear, viu "Alimentação" no menu e perguntou onde
+  // estava a opção "nenhum". Menu que mostra uma resposta real sem ter sido
+  // tocado é a regra 11 outra vez — só que aqui o botão ao lado apaga uma
+  // categoria.
+  trocar($('categoria-juntar'), [
+    el('option', { value: '', texto: '— escolha uma —' }),
+    ...outras.map((c) => el('option', { value: c.id, texto: c.nome })),
+  ]);
 }
 
 function pintarCoresDaCategoria() {
