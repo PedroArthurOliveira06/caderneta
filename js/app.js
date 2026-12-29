@@ -1372,14 +1372,7 @@ function abrirConta(contaId) {
 }
 
 function pintarCores() {
-  trocar($('cores-conta'), dados.CORES_CONTA.map((cor) => el('button', {
-    type: 'button',
-    class: `cor${cor.id === corEscolhida ? ' cor--escolhida' : ''}`,
-    estilo: { background: hexDaConta({ cor: cor.id }) },
-    'aria-label': cor.nome,
-    'aria-pressed': String(cor.id === corEscolhida),
-    onclick: () => { corEscolhida = cor.id; pintarCores(); },
-  })));
+  pintarFileiraDeCores('cores-conta', () => corEscolhida, (nova) => { corEscolhida = nova; });
 }
 
 /* ======================== classificar em lote ========================== */
@@ -1802,46 +1795,64 @@ function prepararJuntar(categoria) {
   ]);
 }
 
+function pintarCoresDaCategoria() {
+  pintarFileiraDeCores(
+    'cores-categoria',
+    () => corDaCategoriaEmEdicao,
+    (nova) => { corDaCategoriaEmEdicao = nova; },
+  );
+}
+
+/* ---------------------------- fileira de cores ------------------------- */
+
 /**
  * As oito de sempre, mais uma nona que abre o seletor do próprio aparelho.
  *
  * Ele pediu em 29/12/2026 "o espelho graduado, para ter uma infinidade de
- * cores". O seletor é o do sistema: no celular dele abre o espectro
- * inteiro, e não custa nenhuma dependência nem linha de desenho.
+ * cores" — primeiro para categoria, no mesmo dia para banco também. O
+ * seletor é o do sistema: no celular abre o espectro inteiro, e não custa
+ * nenhuma dependência nem linha de desenho.
+ *
+ * Uma função para as duas fileiras, e não uma cópia em cada: elas já eram
+ * iguais quando só tinham as oito bolinhas, e cópia que se parece é cópia
+ * que um dia deixa de se parecer sem ninguém notar. `ler`/`escrever` em vez
+ * do valor porque cada tela guarda o seu numa variável diferente.
  */
-function pintarCoresDaCategoria() {
-  trocar($('cores-categoria'), [
+function pintarFileiraDeCores(caixaId, ler, escrever) {
+  const caixa = $(caixaId);
+  trocar(caixa, [
     ...dados.CORES_CONTA.map((cor) => el('button', {
       type: 'button',
       class: 'cor',
       estilo: { background: hexDaCor(cor.id) },
       'aria-label': cor.nome,
-      onclick: () => { corDaCategoriaEmEdicao = cor.id; marcarCorEscolhida(); },
+      onclick: () => { escrever(cor.id); marcarCorEscolhida(caixa, ler()); },
     })),
     el('input', {
       type: 'color',
       class: 'cor cor--livre',
-      value: hexDaCorEmEdicao(),
+      value: hexDaCorEmUso(ler()),
       'aria-label': 'Escolher qualquer outra cor',
       // `input` e não `change` para a bolinha acompanhar o dedo dele. E
-      // daqui NÃO se redesenha a lista: redesenhar troca o próprio <input>
-      // por um novo, e o seletor do sistema fecha no meio da escolha.
+      // daqui NÃO se redesenha a fileira: redesenhar troca o próprio
+      // <input> por um novo, e o seletor do sistema fecha no meio da
+      // escolha.
       oninput: (ev) => {
-        corDaCategoriaEmEdicao = cores.normalizarCor(ev.target.value) || corDaCategoriaEmEdicao;
-        marcarCorEscolhida();
+        escrever(cores.normalizarCor(ev.target.value) || ler());
+        marcarCorEscolhida(caixa, ler());
       },
     }),
   ]);
-  marcarCorEscolhida();
+  marcarCorEscolhida(caixa, ler());
 }
 
 /** Só a marca de escolhida, sem refazer os botões. */
-function marcarCorEscolhida() {
-  const aMao = cores.ehCodigoDeCor(corDaCategoriaEmEdicao);
-  [...$('cores-categoria').children].forEach((filho, i) => {
+function marcarCorEscolhida(caixa, valor) {
+  const aMao = cores.ehCodigoDeCor(valor);
+  [...caixa.children].forEach((filho, i) => {
     const esta = aMao
       ? filho.classList.contains('cor--livre')
-      : Boolean(dados.CORES_CONTA[i]) && dados.CORES_CONTA[i].id === corDaCategoriaEmEdicao;
+      : Boolean(dados.CORES_CONTA[i]) && dados.CORES_CONTA[i].id === valor;
     filho.classList.toggle('cor--escolhida', esta);
     if (filho.tagName !== 'INPUT') filho.setAttribute('aria-pressed', String(esta));
   });
@@ -1855,12 +1866,12 @@ function marcarCorEscolhida() {
  * variáveis do CSS — e mudam de código entre os temas —, o valor sai lido
  * da tela, que é onde elas são de verdade.
  */
-function hexDaCorEmEdicao() {
-  const aMao = cores.normalizarCor(corDaCategoriaEmEdicao);
+function hexDaCorEmUso(valor) {
+  const aMao = cores.normalizarCor(valor);
   if (aMao) return aMao;
 
   const daLista = getComputedStyle(document.documentElement)
-    .getPropertyValue(`--conta-${dados.corValida(corDaCategoriaEmEdicao)}`);
+    .getPropertyValue(`--conta-${dados.corValida(valor)}`);
   return cores.normalizarCor(daLista) || '#1d4ed8';
 }
 

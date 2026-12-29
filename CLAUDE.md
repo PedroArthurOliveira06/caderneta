@@ -51,9 +51,12 @@ Ver [README.md](README.md) para uso e publicação.
    esses dois, para um número vermelho não ter dois significados.
 9. **Cor de conta é variável do CSS, não código fixo** (`--conta-amarelo`).
    Cada uma tem versão clara e escura: amarelo claro some no branco, roxo
-   escuro some no preto. Desde 29/12/2026 a cor de uma CATEGORIA também
-   pode ser escolhida a dedo, no seletor do aparelho — e aí não há nome nem
-   variável. Guardar o código cru desfaria a troca de tema: o roxo
+   escuro some no preto. Desde 29/12/2026 a cor de uma categoria OU DE UM
+   BANCO também pode ser escolhida a dedo, no seletor do aparelho — e aí
+   não há nome nem variável. As duas fileiras de bolinhas são a mesma
+   função, `pintarFileiraDeCores`: já eram iguais quando só tinham as
+   oito, e cópia que se parece é cópia que um dia deixa de se parecer sem
+   ninguém notar. Guardar o código cru desfaria a troca de tema: o roxo
    escolhido de dia viraria mancha preta à noite. Então `js/cores.js` o
    converte numa receita, `oklch(... var(--cor-subir) ... var(--cor-croma-fator))`,
    e cada tema empurra o mesmo tanto que separa as duas listas feitas à
